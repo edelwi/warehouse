@@ -1,3 +1,4 @@
+from __future__ import annotations
 from uuid import UUID
 
 from pydantic import EmailStr, ConfigDict
@@ -5,35 +6,50 @@ from pydantic import EmailStr, ConfigDict
 from app.schemas import Base, Collection
 
 
-from app.schemas.role import Role
-
-
 class UserBase(Base):
     first_name: str
     last_name: str
     email: EmailStr
     description: str | None = None
-    is_active: bool
-    is_verified: bool
+    is_active: bool = True
+    is_verified: bool = False
 
     model_config = ConfigDict(from_attributes=True)
 
 
 class UserCreate(UserBase):
-    role_id: UUID
+    password: str
+    role_ids: list[UUID]
 
+class UserUpdate(Base):
+    first_name: str | None = None
+    last_name: str | None = None
+    email: EmailStr | None = None
+    description: str | None = None
 
+    is_active: bool | None = None
+    is_verified: bool | None = None
+
+    role_ids: list[UUID] | None = None
+
+from app.schemas.role import Role
 class User(UserBase):
     id: UUID
-    role: Role
+    roles: list[Role]
 
 
 class Users(Collection[User]):
     pass
 
+class UserBrief(Base):
+    id: UUID
+    first_name: str
+    last_name: str
+
+    model_config = ConfigDict(from_attributes=True)
 
 class PaginatedUser(Base):
-    items: list[User]
+    items: list["User"]
     total: int
     limit: int
     offset: int

@@ -9,7 +9,7 @@ from opentelemetry.instrumentation.asyncpg import AsyncPGInstrumentor
 from opentelemetry.instrumentation.sqlalchemy import SQLAlchemyInstrumentor
 
 from app import exceptions, ioc
-from app.api import cards, decks, roles, users, logs
+from app.api import cards, decks, roles, users, logs, permissions
 from app.settings import settings
 
 
@@ -23,6 +23,7 @@ def include_routers(app: fastapi.FastAPI) -> None:
     app.include_router(roles.ROUTER, prefix="/api")
     app.include_router(users.ROUTER, prefix="/api")
     app.include_router(logs.ROUTER, prefix="/api")
+    app.include_router(permissions.ROUTER, prefix="/api")
 
 def build_app() -> fastapi.FastAPI:
     di_container = modern_di.Container(groups=[ioc.Dependencies])

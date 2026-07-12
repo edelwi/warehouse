@@ -1,32 +1,39 @@
+from __future__ import annotations
 import datetime
 from uuid import UUID
 
+from pydantic import ConfigDict
 
 from app.schemas import Base, Collection
+from app.schemas.permission import Permission
 
-
-from typing import TYPE_CHECKING
-
-if TYPE_CHECKING:
-    from app.schemas.user import User
 
 
 class RoleBase(Base):
     name: str
     description: str | None = None
+    permissions: list[Permission]
 
+    model_config = ConfigDict(from_attributes=True)
 
-
-class RoleCreate(RoleBase):
-    pass
-
+class RoleCreate(Base):
+    name: str
+    description: str | None = None
+    permission_ids: list[UUID]
 
 class Role(RoleBase):
     id: UUID
+    permissions: list[Permission]
     created_at: datetime.datetime
     updated_at: datetime.datetime | None
 
 
+class RoleBrief(Base):
+    id: int
+    name: str
+    description: str | None
+
+from app.schemas.user import User
 class RoleWithUsers(Role):
     users: list[User]
 
@@ -36,7 +43,7 @@ class Roles(Collection[Role]):
 
 
 class PaginatedRole(Base):
-    items: list[Role]
+    items: list[RoleBrief]
     total: int
     limit: int
     offset: int

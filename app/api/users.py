@@ -55,7 +55,7 @@ async def list_users(
     users, total = await users_service.get_many_and_count(
         LimitOffset(limit=limit, offset=offset),
         load=[
-            selectinload(models.User.role),
+            selectinload(models.User.roles).selectinload(models.Role.permissions),
         ],
     )
     return user.PaginatedUser(
@@ -89,5 +89,5 @@ async def create_user(
     data: user.UserCreate,
     users_service: UsersService = FromDI(UsersService),
 ) -> user.User:
-    instance = await users_service.add_user([data])
+    instance = await users_service.create_user(data)
     return user.User.model_validate(instance)
