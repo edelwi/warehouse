@@ -1,7 +1,7 @@
 from modern_di import Group, Scope, providers
 
-from app.repositories import CardsRepository, DecksRepository, RolesRepository, UsersRepository
 from app.resources.db import close_sa_engine, close_session, create_sa_engine, create_session
+from app.services import CardsService, DecksService, RolesService, UsersService, LogsService
 
 
 class Dependencies(Group):
@@ -12,23 +12,28 @@ class Dependencies(Group):
         scope=Scope.REQUEST, creator=create_session, cache_settings=providers.CacheSettings(finalizer=close_session)
     )
 
-    decks_repository = providers.Factory(
+    decks_service = providers.Factory(
         scope=Scope.REQUEST,
-        creator=DecksRepository,
+        creator=DecksService,
         kwargs={"auto_commit": True, "session": session},
     )
-    cards_repository = providers.Factory(
+    cards_service = providers.Factory(
         scope=Scope.REQUEST,
-        creator=CardsRepository,
+        creator=CardsService,
         kwargs={"auto_commit": True, "session": session},
     )
-    roles_repository = providers.Factory(
+    roles_service = providers.Factory(
         scope=Scope.REQUEST,
-        creator=RolesRepository,
+        creator=RolesService,
         kwargs={"auto_commit": True, "session": session},
     )
-    users_repository = providers.Factory(
+    users_service = providers.Factory(
         scope=Scope.REQUEST,
-        creator=UsersRepository,
+        creator=UsersService,
+        kwargs={"auto_commit": True, "session": session},
+    )
+    logs_service = providers.Factory(
+        scope=Scope.REQUEST,
+        creator=LogsService,
         kwargs={"auto_commit": True, "session": session},
     )

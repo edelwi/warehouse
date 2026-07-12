@@ -1,6 +1,6 @@
 from uuid import UUID
 
-from pydantic import EmailStr
+from pydantic import EmailStr, ConfigDict
 
 from app.schemas import Base, Collection
 
@@ -13,14 +13,19 @@ class UserBase(Base):
     last_name: str
     email: EmailStr
     description: str | None = None
-    # roles: list[Role]
+    is_active: bool
+    is_verified: bool
+
+    model_config = ConfigDict(from_attributes=True)
+
 
 class UserCreate(UserBase):
-    pass
+    role_id: UUID
 
 
 class User(UserBase):
     id: UUID
+    role: Role
 
 
 class Users(Collection[User]):

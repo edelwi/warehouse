@@ -9,7 +9,7 @@ from opentelemetry.instrumentation.asyncpg import AsyncPGInstrumentor
 from opentelemetry.instrumentation.sqlalchemy import SQLAlchemyInstrumentor
 
 from app import exceptions, ioc
-from app.api import cards, decks, roles, users
+from app.api import cards, decks, roles, users, logs
 from app.settings import settings
 
 
@@ -18,10 +18,11 @@ if typing.TYPE_CHECKING:
 
 
 def include_routers(app: fastapi.FastAPI) -> None:
-    app.include_router(decks.ROUTER, prefix="/api")
-    app.include_router(cards.ROUTER, prefix="/api")
+    # app.include_router(decks.ROUTER, prefix="/api")
+    # app.include_router(cards.ROUTER, prefix="/api")
     app.include_router(roles.ROUTER, prefix="/api")
     app.include_router(users.ROUTER, prefix="/api")
+    app.include_router(logs.ROUTER, prefix="/api")
 
 def build_app() -> fastapi.FastAPI:
     di_container = modern_di.Container(groups=[ioc.Dependencies])

@@ -1,3 +1,4 @@
+import datetime
 from uuid import UUID
 
 
@@ -22,6 +23,8 @@ class RoleCreate(RoleBase):
 
 class Role(RoleBase):
     id: UUID
+    created_at: datetime.datetime
+    updated_at: datetime.datetime | None
 
 
 class RoleWithUsers(Role):
@@ -30,3 +33,10 @@ class RoleWithUsers(Role):
 
 class Roles(Collection[Role]):
     pass
+
+
+class PaginatedRole(Base):
+    items: list[Role]
+    total: int
+    limit: int
+    offset: int

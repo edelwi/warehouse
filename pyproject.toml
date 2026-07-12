@@ -24,6 +24,7 @@ dependencies = [
     # tracing
     "opentelemetry-instrumentation-asyncpg",
     "opentelemetry-instrumentation-sqlalchemy",
+    "pwdlib[argon2]>=0.3.0",
 ]
 
 [dependency-groups]
