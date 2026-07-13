@@ -22,3 +22,4 @@ class Collection[T: Base](Base):
 from .deck import Deck, DeckBase, DeckCreate, DeckWithCards
 from .card import Card, Cards, CardCreate, CardBase
 from .log import Log, LogBase, LogCreate, LogWithUser, PaginatedLog
+from .auth import TokenPayload

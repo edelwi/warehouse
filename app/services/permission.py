@@ -6,7 +6,7 @@ from advanced_alchemy.service import SQLAlchemyAsyncRepositoryService
 from app import models
 from app.repositories.permission import PermissionRepository
 from app.schemas import permission
-from app.services.exceptions import PermissionNotFound
+from app.exceptions.common import PermissionNotFound
 
 
 class PermissionsService(SQLAlchemyAsyncRepositoryService[models.Permission]):
@@ -92,6 +92,42 @@ class PermissionsService(SQLAlchemyAsyncRepositoryService[models.Permission]):
 
         found = {permission.code for permission in permissions}
         missing = set(codes) - found
+
+        if missing:
+            raise PermissionNotFound(sorted(missing))
+
+        return permissions
+
+    async def get_many(
+        self,
+        ids: Sequence[UUID],
+    ) -> list[models.Permission]:
+        if not ids:
+            return []
+
+        permissions = await self.list(
+            models.Permission.id.in_(ids),
+        )
+
+        mapping = {
+            permission.id: permission
+            for permission in permissions
+        }
+
+        return [
+            mapping[permission_id]
+            for permission_id in ids
+            if permission_id in mapping
+        ]
+
+    async def require_many(
+        self,
+        ids: Sequence[UUID],
+    ) -> list[models.Permission]:
+        permissions = await self.get_many(ids)
+
+        found = {permission.id for permission in permissions}
+        missing = set(ids) - found
 
         if missing:
             raise PermissionNotFound(sorted(missing))

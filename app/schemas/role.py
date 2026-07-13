@@ -8,7 +8,6 @@ from app.schemas import Base, Collection
 from app.schemas.permission import Permission
 
 
-
 class RoleBase(Base):
     name: str
     description: str | None = None
@@ -16,10 +15,12 @@ class RoleBase(Base):
 
     model_config = ConfigDict(from_attributes=True)
 
+
 class RoleCreate(Base):
     name: str
     description: str | None = None
     permission_ids: list[UUID]
+
 
 class Role(RoleBase):
     id: UUID
@@ -33,7 +34,10 @@ class RoleBrief(Base):
     name: str
     description: str | None
 
+
 from app.schemas.user import User
+
+
 class RoleWithUsers(Role):
     users: list[User]
 
@@ -47,3 +51,7 @@ class PaginatedRole(Base):
     total: int
     limit: int
     offset: int
+
+
+class RolePermissionsUpdate(Base):
+    permission_ids: list[UUID]

@@ -3,9 +3,12 @@ from uuid import UUID
 
 import fastapi
 from advanced_alchemy.filters import LimitOffset
-from fastapi import Query
+from fastapi import Query, Depends
 from modern_di_fastapi import FromDI
 from fastapi import status
+
+from app.auth.permissions import RequirePermission
+from app.enums.permission_code import PermissionCode
 from app.schemas import permission
 from app.services import PermissionsService
 
@@ -16,6 +19,14 @@ ROUTER: typing.Final = fastapi.APIRouter(
 @ROUTER.get(
     "/permissions/",
     response_model=permission.PaginatedPermission,
+    status_code=status.HTTP_200_OK,
+    dependencies=[
+        Depends(
+            RequirePermission(
+                PermissionCode.PERMISSIONS_READ,
+            ),
+        ),
+    ],
 )
 async def list_permissions(
     permissions_service: PermissionsService = FromDI(PermissionsService),
@@ -39,6 +50,14 @@ async def list_permissions(
 @ROUTER.get(
     "/permissions/{permission_id}",
     response_model=permission.Permission,
+    status_code=status.HTTP_200_OK,
+    dependencies=[
+        Depends(
+            RequirePermission(
+                PermissionCode.PERMISSIONS_READ,
+            ),
+        ),
+    ],
 )
 async def get_permission(
     permission_id: UUID,
@@ -52,6 +71,13 @@ async def get_permission(
     "/permissions/",
     response_model=permission.Permission,
     status_code=status.HTTP_201_CREATED,
+    dependencies=[
+        Depends(
+            RequirePermission(
+                PermissionCode.PERMISSIONS_CREATE,
+            ),
+        ),
+    ],
 )
 async def create_permission(
     data: permission.PermissionCreate,
@@ -64,6 +90,14 @@ async def create_permission(
 @ROUTER.patch(
     "/permissions/{permission_id}",
     response_model=permission.Permission,
+    status_code=status.HTTP_200_OK,
+    dependencies=[
+        Depends(
+            RequirePermission(
+                PermissionCode.PERMISSIONS_UPDATE,
+            ),
+        ),
+    ],
 )
 async def update_permission(
     permission_id: UUID,
@@ -81,6 +115,13 @@ async def update_permission(
 @ROUTER.delete(
     "/permissions/{permission_id}",
     status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[
+        Depends(
+            RequirePermission(
+                PermissionCode.PERMISSIONS_DELETE,
+            ),
+        ),
+    ],
 )
 async def delete_permission(
     permission_id: UUID,
@@ -91,6 +132,14 @@ async def delete_permission(
 @ROUTER.get(
     "/permissions/by-code/{code}",
     response_model=permission.Permission,
+    status_code=status.HTTP_200_OK,
+    dependencies=[
+        Depends(
+            RequirePermission(
+                PermissionCode.PERMISSIONS_READ,
+            ),
+        ),
+    ],
 )
 async def get_permission_by_code(
     code: str,

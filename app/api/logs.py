@@ -3,9 +3,12 @@ from uuid import UUID
 
 import fastapi
 from advanced_alchemy.filters import LimitOffset
-from fastapi import Query
+from fastapi import Query, Depends
 from modern_di_fastapi import FromDI
+from starlette import status
 
+from app.auth.permissions import RequirePermission
+from app.enums.permission_code import PermissionCode
 from app.services import LogsService
 from app.schemas import log
 
@@ -14,7 +17,18 @@ ROUTER: typing.Final = fastapi.APIRouter(
 )
 
 
-@ROUTER.get("/logs/", response_model=log.PaginatedLog)
+@ROUTER.get(
+    "/logs/",
+    response_model=log.PaginatedLog,
+    status_code=status.HTTP_200_OK,
+    dependencies=[
+        Depends(
+            RequirePermission(
+                PermissionCode.LOGS_READ,
+            ),
+        ),
+    ],
+)
 async def list_logs(
     logs_service: LogsService = FromDI(LogsService),
     limit: int = Query(20, ge=1, le=100),
@@ -42,7 +56,18 @@ async def list_logs(
         offset=offset,
     )
 
-@ROUTER.get("/logs/{log_id}/")
+@ROUTER.get(
+    "/logs/{log_id}/",
+    response_model=log.Log,
+    status_code=status.HTTP_200_OK,
+    dependencies=[
+        Depends(
+            RequirePermission(
+                PermissionCode.LOGS_READ,
+            ),
+        ),
+    ],
+)
 async def get_log(
     log_id: UUID,
     logs_service: LogsService = FromDI(LogsService),

@@ -14,7 +14,12 @@ from app.services import (
     UsersService,
     LogsService,
     PasswordService,
+    JwtService, TokenHasher,
 )
+from app.services.clock import Clock
+from app.services.password_policy import PasswordPolicy
+from app.services.refresh_token import RefreshTokensService
+from app.settings import settings
 
 
 class Dependencies(Group):
@@ -41,7 +46,10 @@ class Dependencies(Group):
     roles_service = providers.Factory(
         scope=Scope.REQUEST,
         creator=RolesService,
-        kwargs={"auto_commit": True, "session": session},
+        kwargs={
+            "session": session,
+            "auto_commit": True,
+        },
     )
     users_service = providers.Factory(
         scope=Scope.REQUEST,
@@ -49,12 +57,38 @@ class Dependencies(Group):
         kwargs={
             "auto_commit": True,
             "session": session,
-            "roles_repository": RoleRepository,
+            # "roles_repository": RoleRepository,
+            "roles_service": RolesService,
             "password_service": PasswordService,
+            "password_policy": PasswordPolicy,
         },
     )
     logs_service = providers.Factory(
         scope=Scope.REQUEST,
         creator=LogsService,
         kwargs={"auto_commit": True, "session": session},
+    )
+    clock = providers.Factory(
+        creator=Clock,
+    )
+    jwt_service = providers.Factory(
+        creator=JwtService,
+        kwargs={
+            "settings": settings,
+            "clock": clock,
+        },
+    )
+    token_hasher = providers.Factory(
+        creator=TokenHasher,
+    )
+
+    refresh_tokens_service = providers.Factory(
+        scope=Scope.REQUEST,
+        creator=RefreshTokensService,
+        kwargs={
+            "session": session,
+            "auto_commit": True,
+            "clock": clock,
+            "token_hasher": token_hasher,
+        },
     )

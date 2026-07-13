@@ -1,5 +1,8 @@
+from datetime import timedelta
+
 import pydantic_settings
 from lite_bootstrap import FastAPIConfig
+from pydantic_settings import SettingsConfigDict
 from sqlalchemy.engine.url import URL, make_url
 
 
@@ -28,6 +31,23 @@ class Settings(pydantic_settings.BaseSettings):
     cors_allowed_headers: list[str] = ["*"]
     cors_exposed_headers: list[str] = []
 
+    jwt_secret_key: str = "supersecretkey_j20eoqothxD8zlyRry9wD5DTxtRAmzDhemwhXiA4h90jPBIB3pgiNF0nlJttki9VDwhZXB22opXuePExZ5fOuWdDeUcdTpk5FIIELfU7lNgAxU1ITUF8nHSi"
+
+    jwt_algorithm: str = "HS256"
+
+    jwt_access_token_ttl: timedelta = timedelta(minutes=15)
+    jwt_refresh_token_ttl: timedelta = timedelta(days=30)
+
+    jwt_issuer: str = "wh-api"
+    jwt_audience: str = "wh-api"
+
+    model_config = SettingsConfigDict(
+        env_file=(
+            ".env",
+            ".env.seed",
+        ),
+    )
+
     @property
     def db_dsn_parsed(self) -> URL:
         return make_url(self.db_dsn)
@@ -49,5 +69,19 @@ class Settings(pydantic_settings.BaseSettings):
             swagger_offline_docs=self.swagger_offline_docs,
         )
 
+class PasswordPolicySettings(pydantic_settings.BaseSettings):
+    min_length: int = 10
+    max_length: int = 128
+
+    require_lowercase: bool = True
+    require_uppercase: bool = True
+    require_digit: bool = True
+    require_special: bool = True
+
+    forbidden_passwords: tuple[str, ...] = (
+        "password",
+        "123456",
+        "qwerty",
+    )
 
 settings = Settings()

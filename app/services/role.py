@@ -1,26 +1,162 @@
 from typing import Sequence
 from typing import TYPE_CHECKING
+from uuid import UUID
 
 from advanced_alchemy.service import SQLAlchemyAsyncRepositoryService
+from sqlalchemy import orm
+from sqlalchemy.orm.interfaces import ORMOption
 
 from app import models
+from app.exceptions.common import RoleNotFound
 from app.repositories.role import RoleRepository
 from app.schemas import role
+from app.services import PermissionsService
 
 if TYPE_CHECKING:
     pass
+
 
 class RolesService(SQLAlchemyAsyncRepositoryService[models.Role]):
 
     repository_type = RoleRepository
 
+    def __init__(
+        self,
+        *,
+        session,
+        auto_commit: bool,
+        permissions_service: PermissionsService,
+    ):
+        super().__init__(
+            session=session,
+            auto_commit=auto_commit,
+        )
+        self.permissions_service = permissions_service
+
     async def list_roles(self) -> Sequence[models.Role]:
         return await self.get_many(models.Role)
 
     async def add_role(self, roles: list[role.RoleCreate]) -> Sequence[models.Role]:
-        return await self.create_many([models.Role(**_role.model_dump()) for _role in roles])
+        return await self.create_many(
+            [models.Role(**_role.model_dump()) for _role in roles]
+        )
 
     async def upsert_role(self, roles: list[role.Role]) -> Sequence[models.Role]:
         return await self.upsert_many(
             [models.Role(**_role.model_dump(exclude={"role_id"})) for _role in roles],
         )
+
+    async def require(
+        self,
+        role_id: UUID,
+        *,
+        load: Sequence[ORMOption] | None = None,
+    ) -> models.Role:
+        role = await self.get_one_or_none(
+            models.Role.id == role_id,
+            load=load,
+        )
+
+        if role is None:
+            raise RoleNotFound(role_id)
+
+        return role
+
+    async def require_many(
+        self,
+        ids: Sequence[UUID],
+    ) -> list[models.Role]:
+        if not ids:
+            return []
+
+        roles = await self.list(
+            models.Role.id.in_(ids),
+        )
+
+        found = {role.id for role in roles}
+        missing = set(ids) - found
+
+        if missing:
+            raise RoleNotFound(sorted(missing))
+
+        mapping = {role.id: role for role in roles}
+
+        return [mapping[role_id] for role_id in ids if role_id in mapping]
+
+    async def require_with_permissions(
+        self,
+        role_id: UUID,
+    ) -> models.Role:
+        role = await self.get_one_or_none(
+            models.Role.id == role_id,
+            load=[
+                orm.selectinload(models.Role.permissions),
+            ],
+        )
+
+        if role is None:
+            raise RoleNotFound(role_id)
+
+        return role
+
+    async def replace_permissions(
+        self,
+        role_id: UUID,
+        permission_ids: Sequence[UUID],
+    ) -> models.Role:
+        role = await self.require_with_permissions(
+            role_id,
+        )
+
+        permissions = await self.permissions_service.require_many(
+            permission_ids,
+        )
+
+        role.permissions = list(permissions)
+
+        return await self.update(role)
+
+    async def add_permissions(
+        self,
+        role_id: UUID,
+        permission_ids: Sequence[UUID],
+    ) -> models.Role:
+        role = await self.require_with_permissions(
+            role_id,
+        )
+
+        permissions = await self.permissions_service.require_many(
+            permission_ids,
+        )
+
+        existing_permission_ids = {
+            permission.id
+            for permission in role.permissions
+        }
+
+        role.permissions.extend(
+            permission
+            for permission in permissions
+            if permission.id not in existing_permission_ids
+        )
+
+        return await self.update(role)
+
+    async def remove_permissions(
+            self,
+            role_id: UUID,
+            permission_ids: Sequence[UUID],
+    ) -> models.Role:
+        role = await self.require_with_permissions(
+            role_id,
+        )
+
+        permission_ids_to_remove = set(permission_ids)
+
+        role.permissions = [
+            permission
+            for permission in role.permissions
+            if permission.id not in permission_ids_to_remove
+        ]
+
+        return await self.update(role)
