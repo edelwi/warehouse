@@ -9,20 +9,23 @@ from app.exceptions.base import ApplicationError
 # JWT (internal)
 # ============================================================================
 
-class JwtError(Exception):
+class JwtError(ApplicationError):
     """Base JWT exception."""
-
+    status_code = HTTPStatus.UNAUTHORIZED
+    detail = "Invalid token"
 
 class InvalidTokenError(JwtError):
     """Token is invalid."""
+    detail = "Invalid token"
 
 
 class ExpiredTokenError(JwtError):
     """Token has expired."""
-
+    detail = "Token has expired"
 
 class InvalidTokenTypeError(JwtError):
     """Unexpected token type."""
+    detail = "Invalid token type"
 
 
 # ============================================================================

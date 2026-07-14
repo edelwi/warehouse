@@ -23,6 +23,8 @@ from app.services import (
     PasswordPolicy, AuthService,
 )
 from app.settings import settings, PasswordPolicySettings
+from tests.factories.role import RoleFactory
+from tests.factories.user import UserFactory
 
 if typing.TYPE_CHECKING:
     import fastapi
@@ -221,3 +223,60 @@ class FrozenClock(Clock):
 @pytest.fixture
 def frozen_clock():
     return FrozenClock()
+
+
+@pytest.fixture
+async def login(
+    client: AsyncClient,
+    password_service: PasswordService,
+    set_async_session_in_base_sqlalchemy_factory,
+):
+    async def _login(
+        *,
+        is_active: bool = True,
+    ) -> dict[str, typing.Any]:
+        role = await RoleFactory.create_async()
+
+        password = "Secret123!"
+
+        user = await UserFactory.create_async(
+            roles=[role],
+            is_active=is_active,
+            password_hash=password_service.hash(password),
+        )
+
+        response = await client.post(
+            "/api/login",
+            json={
+                "email": user.email,
+                "password": password,
+            },
+        )
+
+        return {
+            "response": response,
+            "user": user,
+            "password": password,
+            "body": response.json() if response.status_code == 200 else None,
+        }
+
+    return _login
+
+
+@pytest.fixture
+async def login2(
+    client: AsyncClient,
+    email: str,
+    password: str,
+) -> dict[str, str]:
+    response = await client.post(
+        "/api/login",
+        json={
+            "email": email,
+            "password": password,
+        },
+    )
+
+    assert response.status_code == 200
+
+    return response.json()

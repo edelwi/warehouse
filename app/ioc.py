@@ -14,7 +14,7 @@ from app.services import (
     UsersService,
     LogsService,
     PasswordService,
-    JwtService, TokenHasher,
+    JwtService, TokenHasher, AuthService,
 )
 from app.services.clock import Clock
 from app.services.password_policy import PasswordPolicy
@@ -93,5 +93,15 @@ class Dependencies(Group):
             "auto_commit": True,
             "clock": clock,
             "token_hasher": token_hasher,
+        },
+    )
+    auth_service = providers.Factory(
+        scope=Scope.REQUEST,
+        creator=AuthService,
+        kwargs={
+            "users_service": users_service,
+            "refresh_tokens_service": refresh_tokens_service,
+            "password_service": password_service,
+            "jwt_service": jwt_service,
         },
     )
