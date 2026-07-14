@@ -98,7 +98,7 @@ class PermissionsService(SQLAlchemyAsyncRepositoryService[models.Permission]):
 
         return permissions
 
-    async def get_many(
+    async def get_many_by_ids(
         self,
         ids: Sequence[UUID],
     ) -> list[models.Permission]:
@@ -124,7 +124,7 @@ class PermissionsService(SQLAlchemyAsyncRepositoryService[models.Permission]):
         self,
         ids: Sequence[UUID],
     ) -> list[models.Permission]:
-        permissions = await self.get_many(ids)
+        permissions = await self.get_many_by_ids(ids)
 
         found = {permission.id for permission in permissions}
         missing = set(ids) - found
