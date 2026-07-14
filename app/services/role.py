@@ -34,7 +34,7 @@ class RolesService(SQLAlchemyAsyncRepositoryService[models.Role]):
         self.permissions_service = permissions_service
 
     async def list_roles(self) -> Sequence[models.Role]:
-        return await self.get_many(models.Role)
+        return await self.list()
 
     async def add_role(self, roles: list[role.RoleCreate]) -> Sequence[models.Role]:
         return await self.create_many(
