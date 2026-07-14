@@ -98,7 +98,7 @@ class AuthService:
             TokenType.ACCESS,
         )
 
-        user = await self.users_service.get_with_permissions(
+        user = await self.users_service.require_with_permissions(
             issued.payload.sub,
         )
 
@@ -184,7 +184,7 @@ class AuthService:
         if stored.expires_at <= self.clock.now():
             raise InvalidCredentials()
 
-        user = await self.users_service.fetch(
+        user = await self.users_service.require(
             issued.payload.sub,
         )
 

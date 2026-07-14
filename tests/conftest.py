@@ -11,9 +11,18 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app import ioc
 from app.application import build_app
 from app.resources.db import create_sa_engine
-from app.services import UsersService, RolesService, JwtService, PasswordService, Clock, PermissionsService, \
-    RefreshTokensService, TokenHasher
-from app.settings import settings
+from app.services import (
+    UsersService,
+    RolesService,
+    JwtService,
+    PasswordService,
+    Clock,
+    PermissionsService,
+    RefreshTokensService,
+    TokenHasher,
+    PasswordPolicy,
+)
+from app.settings import settings, PasswordPolicySettings
 
 if typing.TYPE_CHECKING:
     import fastapi
@@ -37,7 +46,9 @@ async def client(app: fastapi.FastAPI) -> typing.AsyncIterator[AsyncClient]:
 
 
 @pytest.fixture
-async def di_container(app: fastapi.FastAPI) -> typing.AsyncIterator[modern_di.Container]:
+async def di_container(
+    app: fastapi.FastAPI,
+) -> typing.AsyncIterator[modern_di.Container]:
     container = modern_di_fastapi.fetch_di_container(app)
     try:
         yield container
@@ -46,7 +57,9 @@ async def di_container(app: fastapi.FastAPI) -> typing.AsyncIterator[modern_di.C
 
 
 @pytest.fixture
-async def db_session(di_container: modern_di.Container) -> typing.AsyncIterator[AsyncSession]:
+async def db_session(
+    di_container: modern_di.Container,
+) -> typing.AsyncIterator[AsyncSession]:
     engine = create_sa_engine()
     connection = await engine.connect()
     transaction = await connection.begin()
@@ -77,12 +90,39 @@ async def set_async_session_in_base_sqlalchemy_factory(
     finally:
         SQLAlchemyFactory.__async_session__ = None
 
-
 @pytest.fixture
 def users_service(
-    di_container: modern_di.Container,
+    db_session: AsyncSession,
+    roles_service: RolesService,
+    password_service: PasswordService,
 ) -> UsersService:
-    return di_container.resolve(UsersService)
+    return UsersService(
+        session=db_session,
+        auto_commit=True,
+        roles_service=roles_service,
+        password_service=password_service,
+        password_policy=PasswordPolicy(settings=PasswordPolicySettings()),
+    )
+
+# @pytest.fixture
+# def users_service(
+#     db_session: AsyncSession,
+# ) -> UsersService:
+#     return UsersService(
+#         session=db_session,
+#         auto_commit=True,
+#         roles_service=RolesService(
+#             session=db_session,
+#             auto_commit=True,
+#             permissions_service=PermissionsService(
+#                 session=db_session,
+#                 auto_commit=True,
+#             ),
+#         ),
+#         password_service=PasswordService(),
+#         password_policy=PasswordPolicy(settings=PasswordPolicySettings()),
+#     )
+
 
 @pytest.fixture
 def jwt_service(
@@ -109,16 +149,19 @@ def roles_service(
         permissions_service=PermissionsService(
             session=db_session,
             auto_commit=True,
-        )
+        ),
     )
+
 
 @pytest.fixture
 def clock() -> Clock:
     return Clock()
 
+
 @pytest.fixture
 def permissions_service(
-    db_session: AsyncSession,) -> PermissionsService:
+    db_session: AsyncSession,
+) -> PermissionsService:
     return PermissionsService(
         session=db_session,
         auto_commit=True,

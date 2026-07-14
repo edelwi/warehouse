@@ -98,7 +98,7 @@ async def get_user(
     user_id: UUID,
     users_service: UsersService = FromDI(UsersService),
 ) -> user.User:
-    instance = await users_service.fetch(user_id)
+    instance = await users_service.require(user_id)
     return user.User.model_validate(instance)
 
 

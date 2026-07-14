@@ -22,7 +22,7 @@ class UserRepository(SQLAlchemyAsyncRepository[models.User]):
             ],
         )
 
-    async def get_with_permissions(
+    async def require_with_permissions(
             self,
             user_id: UUID,
     ) -> models.User | None:

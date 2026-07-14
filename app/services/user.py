@@ -41,94 +41,90 @@ class UsersService(SQLAlchemyAsyncRepositoryService[models.User]):
         self.password_service = password_service
         self.password_policy = password_policy
 
+    async def _set_password(
+        self,
+        instance: models.User,
+        password: str,
+    ) -> models.User:
+        self.password_policy.validate(password)
+
+        instance.password_hash = self.password_service.hash(password)
+
+        return await self.update(
+            instance,
+            attribute_names={"password_hash"},
+        )
+
     async def get_by_email(
-            self,
-            email: str,
+        self,
+        email: str,
     ) -> models.User | None:
         return await self.repository.get_by_email(email)
 
-    async def get_with_permissions(
-            self,
-            user_id: UUID,
-    ) -> models.User | None:
-        return await self.repository.get_with_permissions(
+    async def require_with_permissions(
+        self,
+        user_id: UUID,
+    ) -> models.User:
+        _user = await self.repository.require_with_permissions(
             user_id,
         )
+        if _user is None:
+            raise UserNotFound(user_id)
+        return _user
 
     async def list_users(self) -> Sequence[models.User]:
-        return await self.get_many(models.User)
-
+        return await self.list()
 
     async def list_users_paged(
-            self,
-            *,
-            limit: int = 20,
-            offset: int = 0,
-    ):
+        self,
+        *,
+        limit: int = 20,
+        offset: int = 0,
+    ) -> tuple[Sequence[models.User], int]:
         return await self.get_many_and_count(
             LimitOffset(limit=limit, offset=offset),
         )
 
-    # async def create_user(self, new_user: user.UserCreate) -> models.User:
-    #     existing = await self.repository.get_one_or_none(
-    #         email=new_user.email,
-    #     )
-    #
-    #     if existing is not None:
-    #         raise UserAlreadyExists(new_user.email)
-    #
-    #     roles = await self.roles_repository.list(
-    #         models.Role.id.in_(new_user.role_ids),
-    #     )
-    #
-    #     if len(roles) != len(set(new_user.role_ids)):
-    #         raise RoleNotFound()
-    #
-    #     instance = models.User(
-    #         first_name=new_user.first_name,
-    #         last_name=new_user.last_name,
-    #         email=new_user.email,
-    #         description=new_user.description,
-    #         password_hash=self.password_service.hash(new_user.password),
-    #         roles=list(roles),
-    #     )
-    #
-    #     return await self.create(instance)
-
     async def create_user(
-            self,
-            new_user: user.UserCreate,
+        self,
+        new_user: user.UserCreate,
     ) -> models.User:
-        await self.roles_service.require(new_user.role_id)
-
-        return await self.create(
-            models.User(
-                **new_user.model_dump(exclude={"password"}),
-                password_hash=self.password_service.hash(new_user.password),
-            )
+        roles = await self.roles_service.require_many(
+            new_user.role_ids,
         )
 
-
-    async def add_user(self, users: list[user.UserCreate]) -> Sequence[models.User]:
-        return await self.create_many(
-            [models.User(**u.model_dump()) for u in users]
+        instance = models.User(
+            **new_user.model_dump(
+                exclude={
+                    "password",
+                    "role_ids",
+                }
+            ),
+            password_hash=self.password_service.hash(
+                new_user.password,
+            ),
+            roles=list(roles),
         )
 
+        return await self.create(instance)
 
-    async def upsert_user(self, users: list[user.User]) -> Sequence[models.User]:
-        return await self.upsert_many(
-            [models.User(**_user.model_dump(exclude={"user_id"})) for _user in users],
-        )
-
-    async def fetch(self, user_id: UUID) -> user.User:
-        return await self.get_one(
+    async def require(
+        self,
+        user_id: UUID,
+    ) -> models.User:
+        user = await self.get_one_or_none(
             models.User.id == user_id,
         )
 
+        if user is None:
+            raise UserNotFound(user_id)
+
+        return user
+
     async def replace_roles(
-            self,
-            user_id: UUID,
-            role_ids: Sequence[UUID],
+        self,
+        user_id: UUID,
+        role_ids: Sequence[UUID],
     ) -> models.User:
         user = await self.require_with_roles(
             user_id,
@@ -140,12 +136,13 @@ class UsersService(SQLAlchemyAsyncRepositoryService[models.User]):
 
         user.roles = list(roles)
 
-        return await self.update(user)
+        await self.update(user)
+        return await self.require_with_roles(user.id)
 
     async def add_roles(
-            self,
-            user_id: UUID,
-            role_ids: Sequence[UUID],
+        self,
+        user_id: UUID,
+        role_ids: Sequence[UUID],
     ) -> models.User:
         user = await self.require_with_roles(
             user_id,
@@ -155,23 +152,17 @@ class UsersService(SQLAlchemyAsyncRepositoryService[models.User]):
             role_ids,
         )
 
-        existing_role_ids = {
-            role.id
-            for role in user.roles
-        }
+        existing_role_ids = {role.id for role in user.roles}
 
-        user.roles.extend(
-            role
-            for role in roles
-            if role.id not in existing_role_ids
-        )
+        user.roles.extend(role for role in roles if role.id not in existing_role_ids)
 
-        return await self.update(user)
+        await self.update(user)
+        return await self.require_with_roles(user.id)
 
     async def remove_roles(
-            self,
-            user_id: UUID,
-            role_ids: Sequence[UUID],
+        self,
+        user_id: UUID,
+        role_ids: Sequence[UUID],
     ) -> models.User:
         user = await self.require_with_roles(
             user_id,
@@ -179,17 +170,14 @@ class UsersService(SQLAlchemyAsyncRepositoryService[models.User]):
 
         role_ids_to_remove = set(role_ids)
 
-        user.roles = [
-            role
-            for role in user.roles
-            if role.id not in role_ids_to_remove
-        ]
+        user.roles = [role for role in user.roles if role.id not in role_ids_to_remove]
 
-        return await self.update(user)
+        await self.update(user)
+        return await self.require_with_roles(user.id)
 
     async def require_with_roles(
-            self,
-            user_id: UUID,
+        self,
+        user_id: UUID,
     ) -> models.User:
         user = await self.get_one_or_none(
             models.User.id == user_id,
@@ -204,49 +192,29 @@ class UsersService(SQLAlchemyAsyncRepositoryService[models.User]):
         return user
 
     async def change_password(
-            self,
-            *,
-            user_id: UUID,
-            data: user.UserPasswordUpdate,
+        self,
+        *,
+        user_id: UUID,
+        data: user.UserPasswordUpdate,
     ) -> models.User:
-        instance = await self.get(user_id)
+        instance = await self.require(user_id)
 
         if not self.password_service.verify(
-                data.current_password,
-                instance.password_hash,
+            data.current_password,
+            instance.password_hash,
         ):
             raise InvalidCredentials()
 
-        self.password_policy.validate(
-            data.new_password,
-        )
-
-        instance.password_hash = self.password_service.hash(
-            data.new_password,
-        )
-
-        return await self.update(
+        return await self._set_password(
             instance,
-            attribute_names={"password_hash"},
+            data.new_password,
         )
 
     async def set_password(
-            self,
-            *,
-            user_id: UUID,
-            new_password: str,
+        self,
+        *,
+        user_id: UUID,
+        new_password: str,
     ) -> models.User:
-        instance = await self.get(user_id)
-
-        self.password_policy.validate(
-            new_password,
-        )
-
-        instance.password_hash = self.password_service.hash(
-            new_password,
-        )
-
-        return await self.update(
-            instance,
-            attribute_names={"password_hash"},
-        )
+        instance = await self.require(user_id)
+        return await self._set_password(instance, new_password)
