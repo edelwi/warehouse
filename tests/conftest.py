@@ -20,7 +20,7 @@ from app.services import (
     PermissionsService,
     RefreshTokensService,
     TokenHasher,
-    PasswordPolicy,
+    PasswordPolicy, AuthService,
 )
 from app.settings import settings, PasswordPolicySettings
 
@@ -177,6 +177,20 @@ def refresh_tokens_service(
         auto_commit=True,
         token_hasher=TokenHasher(),
         clock=Clock(),
+    )
+
+@pytest.fixture
+def auth_service(
+        users_service: UsersService,
+        refresh_tokens_service: RefreshTokensService,
+        jwt_service: JwtService,
+        password_service: PasswordService,
+) -> AuthService:
+    return AuthService(
+        users_service=users_service,
+        refresh_tokens_service=refresh_tokens_service,
+        password_service=password_service,
+        jwt_service=jwt_service,
     )
 
 
