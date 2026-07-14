@@ -52,6 +52,35 @@ class RefreshTokensService(
 
         return await self.create(instance)
 
+    # async def issue(
+    #         self,
+    #         *,
+    #         user_id: UUID,
+    #         token: IssuedToken,
+    # ) -> models.RefreshToken:
+    #     instance = models.RefreshToken(
+    #         user_id=user_id,
+    #         jti=token.payload.jti,
+    #         token_hash=self.token_hasher.hash(token.token),
+    #         expires_at=token.payload.exp,
+    #     )
+    #
+    #     self.repository.session.add(instance)
+    #
+    #     try:
+    #         await self.repository.session.flush()
+    #     except Exception as exc:
+    #         print(type(exc))
+    #         print(type(exc.__cause__))
+    #         print(type(exc.__context__))
+    #
+    #         print("CAUSE =", repr(exc.__cause__))
+    #         print("CONTEXT =", repr(exc.__context__))
+    #
+    #         raise
+    #
+    #     return instance
+
     async def get_by_jti(
         self,
         jti: UUID,
@@ -163,13 +192,13 @@ class RefreshTokensService(
             expires_at=token.payload.exp,
         )
 
-        self.session.add(new_token)
+        self.repository.session.add(new_token)
 
-        await self.session.flush()
+        await self.repository.session.flush()
 
-        await self.session.refresh(new_token)
+        await self.repository.session.refresh(new_token)
 
-        if self.auto_commit:
-            await self.session.commit()
+        if self.repository.auto_commit:
+            await self.repository.session.commit()
 
         return new_token

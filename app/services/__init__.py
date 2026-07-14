@@ -8,6 +8,6 @@ from .password import PasswordService
 from .password_policy import PasswordPolicy
 from .jwt import JwtService
 from .clock import Clock
-from .hasher import TokenHasher
+from .token_hasher import TokenHasher
 from .refresh_token import RefreshTokensService
 from .auth import AuthService

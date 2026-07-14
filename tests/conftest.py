@@ -1,4 +1,5 @@
 import typing
+from datetime import datetime, UTC, timedelta
 
 import modern_di_fastapi
 import pytest
@@ -10,7 +11,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app import ioc
 from app.application import build_app
 from app.resources.db import create_sa_engine
-
+from app.services import UsersService, RolesService, JwtService, PasswordService, Clock, PermissionsService, \
+    RefreshTokensService, TokenHasher
+from app.settings import settings
 
 if typing.TYPE_CHECKING:
     import fastapi
@@ -73,3 +76,91 @@ async def set_async_session_in_base_sqlalchemy_factory(
         yield
     finally:
         SQLAlchemyFactory.__async_session__ = None
+
+
+@pytest.fixture
+def users_service(
+    di_container: modern_di.Container,
+) -> UsersService:
+    return di_container.resolve(UsersService)
+
+@pytest.fixture
+def jwt_service(
+    db_session: AsyncSession,
+) -> JwtService:
+    return JwtService(
+        settings=settings,
+        clock=Clock(),
+    )
+
+
+@pytest.fixture
+def password_service() -> PasswordService:
+    return PasswordService()
+
+
+@pytest.fixture
+def roles_service(
+    db_session: AsyncSession,
+) -> RolesService:
+    return RolesService(
+        session=db_session,
+        auto_commit=True,
+        permissions_service=PermissionsService(
+            session=db_session,
+            auto_commit=True,
+        )
+    )
+
+@pytest.fixture
+def clock() -> Clock:
+    return Clock()
+
+@pytest.fixture
+def permissions_service(
+    db_session: AsyncSession,) -> PermissionsService:
+    return PermissionsService(
+        session=db_session,
+        auto_commit=True,
+    )
+
+
+@pytest.fixture
+def refresh_tokens_service(
+    db_session: AsyncSession,
+) -> RefreshTokensService:
+    return RefreshTokensService(
+        session=db_session,
+        auto_commit=True,
+        token_hasher=TokenHasher(),
+        clock=Clock(),
+    )
+
+
+class FrozenClock(Clock):
+
+    def __init__(
+        self,
+        now: datetime | None = None,
+    ) -> None:
+        self._now = now or datetime.now(UTC)
+
+    def now(self) -> datetime:
+        return self._now
+
+    def set(
+        self,
+        now: datetime,
+    ) -> None:
+        self._now = now
+
+    def advance(
+        self,
+        **kwargs,
+    ) -> None:
+        self._now += timedelta(**kwargs)
+
+
+@pytest.fixture
+def frozen_clock():
+    return FrozenClock()

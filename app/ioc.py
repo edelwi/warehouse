@@ -43,6 +43,9 @@ class Dependencies(Group):
         creator=CardsService,
         kwargs={"auto_commit": True, "session": session},
     )
+    password_service = providers.Factory(
+        creator=PasswordService,
+    )
     roles_service = providers.Factory(
         scope=Scope.REQUEST,
         creator=RolesService,
@@ -59,7 +62,7 @@ class Dependencies(Group):
             "session": session,
             # "roles_repository": RoleRepository,
             "roles_service": RolesService,
-            "password_service": PasswordService,
+            "password_service": password_service,
             "password_policy": PasswordPolicy,
         },
     )

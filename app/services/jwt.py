@@ -43,7 +43,8 @@ class JwtService:
             ttl: timedelta,
             # additional_claims: Mapping[str, Any] | None = None,
     ) -> IssuedToken:
-        now = self.clock.now()
+        # now = self.clock.now()
+        now = self.clock.now().replace(microsecond=0)  # JWT doesn't store it
 
         payload = TokenPayload(
             sub=user_id,
@@ -55,8 +56,16 @@ class JwtService:
             exp=now + ttl,
         )
 
-        claims = payload.model_dump(mode="json")
-
+        # claims = payload.model_dump(mode="json")
+        claims = {
+            "sub": str(payload.sub),
+            "jti": str(payload.jti),
+            "type": payload.type.value,
+            "iss": payload.iss,
+            "aud": payload.aud,
+            "iat": payload.iat,
+            "exp": payload.exp,
+        }
         token = jwt.encode(
             claims,
             self.settings.jwt_secret_key,
@@ -96,25 +105,30 @@ class JwtService:
             self,
             token: str,
     ) -> IssuedToken:
-        claims = jwt.decode(
-            token,
-            self.settings.jwt_secret_key,
-            algorithms=[self.settings.jwt_algorithm],
-            issuer=self.settings.jwt_issuer,
-            audience=self.settings.jwt_audience,
-        )
+        try:
+            claims = jwt.decode(
+                token,
+                self.settings.jwt_secret_key,
+                algorithms=[self.settings.jwt_algorithm],
+                issuer=self.settings.jwt_issuer,
+                audience=self.settings.jwt_audience,
+                options={
+                    "verify_exp": False,  # we'll test it manually
+                },
+            )
+        except jwt.InvalidTokenError as exc:
+            raise InvalidTokenError() from exc
+
+        payload = TokenPayload.model_validate(claims)
+
+        if payload.exp <= self.clock.now():
+            raise ExpiredTokenError()
 
         return IssuedToken(
             token=token,
-            payload=TokenPayload.model_validate(claims),
+            payload=payload,
         )
 
-
-    def get_user_id(
-            self,
-            payload: TokenPayload,
-    ) -> UUID:
-        return payload.sub
 
     def decode_refresh_token(
             self,
