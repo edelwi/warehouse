@@ -1,7 +1,9 @@
 # FastAPI SQLAlchemy 2 template (based on https://github.com/modern-python/fastapi-sqlalchemy-template)
 
 ### Description
-Production-ready dockerized async REST API on FastAPI with SQLAlchemy and PostgreSQL
+Production-ready dockerized async REST API on FastAPI with SQLAlchemy and PostgreSQL with users, roles, permissions and 
+authentication/authorization.
+
 
 ## Key Features
 - tests on `pytest` with automatic rollback after each test case
