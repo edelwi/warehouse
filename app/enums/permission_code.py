@@ -63,5 +63,8 @@ PERMISSION_WRITE_PERMISSIONS = [
     PermissionCode.PERMISSIONS_CREATE,
     PermissionCode.PERMISSIONS_DELETE,
 ]
+LOG_READ_PERMISSIONS = [
+    PermissionCode.LOGS_READ,
+]
 
 ADMIN_PERMISSIONS = list(PermissionCode)
