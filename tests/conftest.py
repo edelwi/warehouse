@@ -400,3 +400,31 @@ async def login_simple(
     assert response.status_code == 200
 
     return response.json()
+
+async def create_permissions(
+    *codes: PermissionCode,
+) -> list[models.Permission]:
+    return [
+        await PermissionFactory.create_async(code=code.value)
+        for code in codes
+    ]
+
+async def create_role(
+    *codes: PermissionCode,
+    **kwargs,
+) -> models.Role:
+    permissions = await create_permissions(*codes)
+
+    return await RoleFactory.create_async(
+        permissions=permissions,
+        **kwargs,
+    )
+
+async def create_user(
+    *roles: models.Role,
+    **kwargs,
+) -> models.User:
+    return await UserFactory.create_async(
+        roles=list(roles),
+        **kwargs,
+    )

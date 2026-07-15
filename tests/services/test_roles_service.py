@@ -2,8 +2,10 @@ from uuid import uuid4
 
 import pytest
 
+from app.enums.permission_code import PermissionCode
 from app.exceptions.common import RoleNotFound
 from app.services import RolesService
+from tests.conftest import create_permissions
 from tests.factories.permission import PermissionFactory
 from tests.factories.role import RoleFactory
 
@@ -91,7 +93,10 @@ async def test_require_with_permissions(
     roles_service: RolesService,
     set_async_session_in_base_sqlalchemy_factory,
 ):
-    permissions = await PermissionFactory.create_batch_async(2)
+    permissions = await create_permissions(
+        PermissionCode.USERS_READ,
+        PermissionCode.USERS_UPDATE,
+    )
 
     role = await RoleFactory.create_async(
         permissions=permissions,
@@ -112,8 +117,14 @@ async def test_replace_permissions(
     roles_service: RolesService,
     set_async_session_in_base_sqlalchemy_factory,
 ):
-    old_permissions = await PermissionFactory.create_batch_async(2)
-    new_permissions = await PermissionFactory.create_batch_async(2)
+    old_permissions = await create_permissions(
+        PermissionCode.USERS_READ,
+        PermissionCode.USERS_UPDATE,
+    )
+    new_permissions = await create_permissions(
+        PermissionCode.USERS_DELETE,
+        PermissionCode.LOGS_READ,
+    )
 
     role = await RoleFactory.create_async(
         permissions=old_permissions,
@@ -139,8 +150,12 @@ async def test_add_permissions(
     roles_service: RolesService,
     set_async_session_in_base_sqlalchemy_factory,
 ):
-    permission1 = await PermissionFactory.create_async()
-    permission2 = await PermissionFactory.create_async()
+    permission1 = await PermissionFactory.create_async(
+        code=PermissionCode.USERS_READ.value,
+    )
+    permission2 = await PermissionFactory.create_async(
+        code=PermissionCode.USERS_UPDATE.value,
+    )
 
     role = await RoleFactory.create_async(
         permissions=[permission1],
@@ -164,7 +179,9 @@ async def test_add_permissions_does_not_duplicate(
     roles_service: RolesService,
     set_async_session_in_base_sqlalchemy_factory,
 ):
-    permission = await PermissionFactory.create_async()
+    permission = await PermissionFactory.create_async(
+        code=PermissionCode.USERS_READ.value,
+    )
 
     role = await RoleFactory.create_async(
         permissions=[permission],
@@ -186,7 +203,11 @@ async def test_remove_permissions(
     roles_service: RolesService,
     set_async_session_in_base_sqlalchemy_factory,
 ):
-    permissions = await PermissionFactory.create_batch_async(3)
+    permissions = await create_permissions(
+        PermissionCode.USERS_READ,
+        PermissionCode.USERS_UPDATE,
+        PermissionCode.LOGS_READ,
+    )
 
     role = await RoleFactory.create_async(
         permissions=permissions,
@@ -210,7 +231,10 @@ async def test_remove_permissions_ignores_unknown_permissions(
     roles_service: RolesService,
     set_async_session_in_base_sqlalchemy_factory,
 ):
-    permissions = await PermissionFactory.create_batch_async(2)
+    permissions = await create_permissions(
+        PermissionCode.USERS_READ,
+        PermissionCode.USERS_UPDATE,
+    )
 
     role = await RoleFactory.create_async(
         permissions=permissions,

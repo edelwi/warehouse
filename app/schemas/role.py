@@ -22,6 +22,11 @@ class RoleCreate(Base):
     permission_ids: list[UUID]
 
 
+class RoleUpdate(Base):
+    name: str | None = None
+    description: str | None = None
+    permission_ids: list[UUID] | None = None
+
 class Role(RoleBase):
     id: UUID
     permissions: list[Permission]
@@ -30,7 +35,7 @@ class Role(RoleBase):
 
 
 class RoleBrief(Base):
-    id: int
+    id: UUID
     name: str
     description: str | None
 

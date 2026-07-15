@@ -10,5 +10,6 @@ from app.enums.permission_code import PermissionCode
 class PermissionFactory(SQLAlchemyFactory[models.Permission]):
     __model__ = models.Permission
 
-    code = Use(lambda: choice(list(PermissionCode)).value)
+    # code = Use(lambda: choice(list(PermissionCode)).value)
+    code = Ignore()
     roles = Ignore()

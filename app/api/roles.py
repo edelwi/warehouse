@@ -59,10 +59,10 @@ async def list_roles(
     ],
 )
 async def get_role(
-    role_id: int,
+    role_id: UUID,
     roles_service: RolesService = FromDI(RolesService),
 ) -> role.Role:
-    instance = await roles_service.fetch_with_cards(role_id)
+    instance = await roles_service.require_with_permissions(role_id)
     return role.Role.model_validate(instance)
 
 
@@ -79,12 +79,13 @@ async def get_role(
     ],
 )
 async def update_role(
-    role_id: int,
-    data: role.RoleCreate,
+    role_id: UUID,
+    data: role.RoleUpdate,
     roles_service: RolesService = FromDI(RolesService),
 ) -> role.Role:
-    instance = await roles_service.update(data=data.model_dump(), item_id=role_id)
-    return role.Role.model_validate(instance)
+    instance = await roles_service.update_role(role_id=role_id, new_role=data)
+    out = await roles_service.require_with_permissions(role_id=instance.id)
+    return role.Role.model_validate(out)
 
 
 @ROUTER.put(
@@ -111,6 +112,29 @@ async def replace_permissions(
 
 
 @ROUTER.post(
+    "/roles/{role_id}/permissions/{permission_id}",
+    response_model=role.Role,
+    status_code=status.HTTP_200_OK,
+    dependencies=[
+        Depends(
+            RequirePermission(
+                PermissionCode.ROLES_UPDATE,
+            ),
+        ),
+    ],
+)
+async def add_permissions(
+    role_id: UUID,
+    permission_id: UUID,
+    # data: role.RolePermissionsUpdate,
+    roles_service: RolesService = FromDI(RolesService),
+):
+    return await roles_service.add_permissions(
+        role_id,
+        permission_ids=[permission_id],
+    )
+
+@ROUTER.post(
     "/roles/{role_id}/permissions",
     response_model=role.Role,
     status_code=status.HTTP_200_OK,
@@ -121,6 +145,7 @@ async def replace_permissions(
             ),
         ),
     ],
+    deprecated=True
 )
 async def add_permissions(
     role_id: UUID,
@@ -150,16 +175,16 @@ async def remove_permission(
     permission_id: UUID,
     roles_service: RolesService = FromDI(RolesService),
 ):
-    return await roles_service.remove_permissions(
+    return await roles_service.remove_permission(
         role_id,
-        [permission_id],
+        permission_id,
     )
 
 
 @ROUTER.post(
     "/roles/",
     response_model=role.Role,
-    status_code=status.HTTP_200_OK,
+    status_code=status.HTTP_201_CREATED,
     dependencies=[
         Depends(
             RequirePermission(
@@ -172,5 +197,6 @@ async def create_role(
     data: role.RoleCreate,
     roles_service: RolesService = FromDI(RolesService),
 ) -> role.Role:
-    instance = await roles_service.create(data.model_dump())
-    return role.Role.model_validate(instance)
+    instance = await roles_service.create_role(data)
+    out = await roles_service.require_with_permissions(role_id=instance.id)
+    return role.Role.model_validate(out)

@@ -41,5 +41,19 @@ USER_WRITE_PERMISSIONS = [
     PermissionCode.PERMISSIONS_UPDATE,
     PermissionCode.PERMISSIONS_DELETE,
 ]
+ROLE_READ_PERMISSIONS = [
+    PermissionCode.ROLES_READ,
+]
+
+ROLE_WRITE_PERMISSIONS = [
+    PermissionCode.ROLES_READ,
+    PermissionCode.ROLES_CREATE,
+    PermissionCode.ROLES_UPDATE,
+]
+
+PERMISSION_WRITE_PERMISSIONS = [
+    PermissionCode.PERMISSIONS_READ,
+    PermissionCode.PERMISSIONS_UPDATE,
+]
 
 ADMIN_PERMISSIONS = list(PermissionCode)

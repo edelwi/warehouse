@@ -1,5 +1,6 @@
 import pytest
 
+from app.enums.permission_code import PermissionCode
 from app.exceptions.auth import InvalidCredentials
 from app.exceptions.common import RoleNotFound, UserNotFound
 from app.schemas import user as user_schema
@@ -76,7 +77,9 @@ async def test_require_with_permissions(
     users_service: UsersService,
     set_async_session_in_base_sqlalchemy_factory,
 ):
-    permission = await PermissionFactory.create_async()
+    permission = await PermissionFactory.create_async(
+        code=PermissionCode.USERS_READ.value,
+    )
 
     role = await RoleFactory.create_async(
         permissions=[permission],

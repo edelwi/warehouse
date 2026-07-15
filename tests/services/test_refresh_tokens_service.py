@@ -52,7 +52,11 @@ async def test_get_by_jti_returns_token(
     refresh_tokens_service: RefreshTokensService,
     set_async_session_in_base_sqlalchemy_factory,
 ):
-    token = await RefreshTokenFactory.create_async()
+    user = await UserFactory.create_async()
+
+    token = await RefreshTokenFactory.create_async(
+        user=user,
+    )
 
     found = await refresh_tokens_service.get_by_jti(token.jti)
 
@@ -195,7 +199,11 @@ async def test_revoke_sets_revoked_at(
     refresh_tokens_service: RefreshTokensService,
     set_async_session_in_base_sqlalchemy_factory,
 ):
-    token = await RefreshTokenFactory.create_async()
+    user = await UserFactory.create_async()
+
+    token = await RefreshTokenFactory.create_async(
+        user=user,
+    )
 
     assert token.revoked_at is None
 
@@ -208,7 +216,11 @@ async def test_revoke_is_idempotent(
     refresh_tokens_service: RefreshTokensService,
     set_async_session_in_base_sqlalchemy_factory,
 ):
-    token = await RefreshTokenFactory.create_async()
+    user = await UserFactory.create_async()
+
+    token = await RefreshTokenFactory.create_async(
+        user=user,
+    )
 
     await refresh_tokens_service.revoke(token)
 
@@ -223,7 +235,11 @@ async def test_revoke_by_jti(
     refresh_tokens_service: RefreshTokensService,
     set_async_session_in_base_sqlalchemy_factory,
 ):
-    token = await RefreshTokenFactory.create_async()
+    user = await UserFactory.create_async()
+
+    token = await RefreshTokenFactory.create_async(
+        user=user,
+    )
 
     await refresh_tokens_service.revoke_by_jti(
         token.jti,
@@ -273,7 +289,10 @@ async def test_delete_expired(
 ):
     from datetime import timedelta
 
-    expired = await RefreshTokenFactory.create_async()
+    user = await UserFactory.create_async()
+    expired = await RefreshTokenFactory.create_async(
+        user=user
+    )
 
     monkeypatch.setattr(
         refresh_tokens_service.clock,
@@ -376,7 +395,11 @@ async def test_delete_expired_keeps_valid_tokens(
     refresh_tokens_service: RefreshTokensService,
     set_async_session_in_base_sqlalchemy_factory,
 ):
-    token = await RefreshTokenFactory.create_async()
+    user = await UserFactory.create_async()
+
+    token = await RefreshTokenFactory.create_async(
+        user=user,
+    )
 
     count = await refresh_tokens_service.delete_expired()
 
