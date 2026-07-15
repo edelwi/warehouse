@@ -19,7 +19,5 @@ class Collection[T: Base](Base):
     def from_models(cls, objects: Iterable[object]) -> Self:
         return cls.model_validate({"items": list(objects)})
 
-from .deck import Deck, DeckBase, DeckCreate, DeckWithCards
-from .card import Card, Cards, CardCreate, CardBase
 from .log import Log, LogBase, LogCreate, LogWithUser, PaginatedLog
 from .auth import TokenPayload

@@ -1,5 +1,3 @@
-from .card import CardsService
-from .deck import DecksService
 from .permission import PermissionsService
 from .role import RolesService
 from .user import UsersService

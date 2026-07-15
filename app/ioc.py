@@ -8,8 +8,6 @@ from app.resources.db import (
     create_session,
 )
 from app.services import (
-    CardsService,
-    DecksService,
     RolesService,
     UsersService,
     LogsService,
@@ -39,16 +37,6 @@ class Dependencies(Group):
             "session": session,
             "auto_commit": True,
         },
-    )
-    decks_service = providers.Factory(
-        scope=Scope.REQUEST,
-        creator=DecksService,
-        kwargs={"auto_commit": True, "session": session},
-    )
-    cards_service = providers.Factory(
-        scope=Scope.REQUEST,
-        creator=CardsService,
-        kwargs={"auto_commit": True, "session": session},
     )
     password_service = providers.Factory(
         creator=PasswordService,
