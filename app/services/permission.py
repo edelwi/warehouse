@@ -2,6 +2,7 @@ from typing import Sequence
 from uuid import UUID
 
 from advanced_alchemy.service import SQLAlchemyAsyncRepositoryService
+from sqlalchemy.orm.interfaces import ORMOption
 
 from app import models
 from app.repositories.permission import PermissionRepository
@@ -21,15 +22,31 @@ class PermissionsService(SQLAlchemyAsyncRepositoryService[models.Permission]):
             models.Permission(**data.model_dump())
         )
 
-    async def update_permission(
-        self,
-        permission_id: UUID,
-        data: permission.PermissionUpdate,
-    ) -> models.Permission:
-        instance = await self.get(permission_id)
+    # async def update_permission(
+    #     self,
+    #     permission_id: UUID,
+    #     data: permission.PermissionUpdate,
+    # ) -> models.Permission:
+    #     instance = await self.get(permission_id)
+    #
+    #     for key, value in data.model_dump(exclude_unset=True).items():
+    #         setattr(instance, key, value)
+    #
+    #     return await self.update(instance)
 
-        for key, value in data.model_dump(exclude_unset=True).items():
-            setattr(instance, key, value)
+    async def update_permission(
+            self,
+            permission_id: UUID,
+            new_permission: permission.PermissionUpdate,
+    ) -> models.Permission:
+        instance = await self.require(
+            permission_id,
+        )
+
+        changes = new_permission.model_dump(exclude_unset=True)
+
+        if "description" in changes:
+            instance.description = changes["description"]
 
         return await self.update(instance)
 
@@ -133,3 +150,19 @@ class PermissionsService(SQLAlchemyAsyncRepositoryService[models.Permission]):
             raise PermissionNotFound(sorted(missing))
 
         return permissions
+
+    async def require(
+            self,
+            permission_id: UUID,
+            *,
+            load: Sequence[ORMOption] | None = None,
+    ) -> models.Permission:
+        permission = await self.get_one_or_none(
+            models.Permission.id == permission_id,
+            load=load,
+        )
+
+        if permission is None:
+            raise PermissionNotFound(permission_id)
+
+        return permission

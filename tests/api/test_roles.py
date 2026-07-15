@@ -706,7 +706,7 @@ async def test_remove_permission(
     )
 
     permission1 = await PermissionFactory.create_async(
-        code=PermissionCode.USERS_READ.value,
+        code=PermissionCode.LOGS_DELETE.value,
     )
 
     permission2 = await PermissionFactory.create_async(
@@ -724,7 +724,6 @@ async def test_remove_permission(
         f"/api/roles/{role.id}/permissions/{permission1.id}",
         headers=session.auth_header,
     )
-
     assert response.status_code == 200
 
     body = response.json()
@@ -763,16 +762,7 @@ async def test_remove_absent_permission(
         headers=session.auth_header,
     )
 
-    assert response.status_code == 200
-
-    body = response.json()
-
-    assert {
-        permission["id"]
-        for permission in body["permissions"]
-    } == {
-        str(permission1.id),
-    }
+    assert response.status_code == 404
 
 
 @pytest.mark.asyncio

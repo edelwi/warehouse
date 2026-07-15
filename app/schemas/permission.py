@@ -3,11 +3,12 @@ from uuid import UUID
 
 from pydantic import ConfigDict
 
+from app.enums.permission_code import PermissionCode
 from app.schemas import Base, Collection
 
 
 class PermissionBase(Base):
-    code: str
+    code: PermissionCode
     description: str | None = None
 
     model_config = ConfigDict(from_attributes=True)
@@ -17,7 +18,7 @@ class PermissionCreate(PermissionBase):
     pass
 
 class PermissionUpdate(Base):
-    code: str | None = None
+    # code: str | None = None
     description: str | None = None
 
 class Permission(PermissionBase):

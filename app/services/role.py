@@ -210,7 +210,8 @@ class RolesService(SQLAlchemyAsyncRepositoryService[models.Role]):
             role_id,
         )
 
-        if permission_id not in role.permissions:
+        existing_permission_ids = {x.id for x in role.permissions}
+        if permission_id not in existing_permission_ids:
             raise PermissionNotFound(permission_id)
 
         permission_ids_to_remove = [permission_id,]
@@ -220,4 +221,6 @@ class RolesService(SQLAlchemyAsyncRepositoryService[models.Role]):
             if permission.id not in permission_ids_to_remove
         ]
 
-        return await self.update(role)
+        updated = await self.update(role)
+        out = await self.require_with_permissions(role_id=updated.id)
+        return out

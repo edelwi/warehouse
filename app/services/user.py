@@ -5,6 +5,7 @@ from uuid import UUID
 from advanced_alchemy.filters import LimitOffset
 from advanced_alchemy.service import SQLAlchemyAsyncRepositoryService
 from sqlalchemy import orm
+from sqlalchemy.orm.interfaces import ORMOption
 
 from app import models
 from app.exceptions.auth import InvalidCredentials
@@ -116,11 +117,14 @@ class UsersService(SQLAlchemyAsyncRepositoryService[models.User]):
         )
 
     async def require(
-        self,
-        user_id: UUID,
+            self,
+            user_id: UUID,
+            *,
+            load: Sequence[ORMOption] | None = None,
     ) -> models.User:
         user = await self.get_one_or_none(
             models.User.id == user_id,
+            load=load,
         )
 
         if user is None:
