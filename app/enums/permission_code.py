@@ -19,3 +19,27 @@ class PermissionCode(StrEnum):
     
     LOGS_READ = "logs:read"
     LOGS_DELETE = "logs:delete"
+
+
+USER_READ_PERMISSIONS = [
+    PermissionCode.USERS_READ,
+    PermissionCode.ROLES_READ,
+    PermissionCode.PERMISSIONS_READ,
+]
+
+USER_WRITE_PERMISSIONS = [
+    PermissionCode.USERS_READ,
+    PermissionCode.USERS_CREATE,
+    PermissionCode.USERS_UPDATE,
+    PermissionCode.USERS_DELETE,
+    PermissionCode.ROLES_READ,
+    PermissionCode.ROLES_CREATE,
+    PermissionCode.ROLES_UPDATE,
+    PermissionCode.ROLES_DELETE,
+    PermissionCode.PERMISSIONS_READ,
+    PermissionCode.PERMISSIONS_CREATE,
+    PermissionCode.PERMISSIONS_UPDATE,
+    PermissionCode.PERMISSIONS_DELETE,
+]
+
+ADMIN_PERMISSIONS = list(PermissionCode)

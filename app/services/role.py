@@ -64,24 +64,24 @@ class RolesService(SQLAlchemyAsyncRepositoryService[models.Role]):
 
     async def require_many(
         self,
-        ids: Sequence[UUID],
+        role_ids: Sequence[UUID],
     ) -> list[models.Role]:
-        if not ids:
+        if not role_ids:
             return []
 
         roles = await self.list(
-            models.Role.id.in_(ids),
+            models.Role.id.in_(role_ids),
         )
 
         found = {role.id for role in roles}
-        missing = set(ids) - found
+        missing = set(role_ids) - found
 
         if missing:
             raise RoleNotFound(sorted(missing))
 
         mapping = {role.id: role for role in roles}
 
-        return [mapping[role_id] for role_id in ids if role_id in mapping]
+        return [mapping[role_id] for role_id in role_ids if role_id in mapping]
 
     async def require_with_permissions(
         self,

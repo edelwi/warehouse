@@ -1,6 +1,6 @@
 from random import choice
 
-from polyfactory import Use
+from polyfactory import Use, Ignore
 from polyfactory.factories.sqlalchemy_factory import SQLAlchemyFactory
 
 from app import models
@@ -11,3 +11,4 @@ class PermissionFactory(SQLAlchemyFactory[models.Permission]):
     __model__ = models.Permission
 
     code = Use(lambda: choice(list(PermissionCode)).value)
+    roles = Ignore()

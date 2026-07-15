@@ -13,3 +13,4 @@ class RoleFactory(SQLAlchemyFactory[models.Role]):
     description = Use(lambda: f"Description {uuid4().hex}")
 
     permissions = Ignore()
+    users = Ignore()

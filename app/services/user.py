@@ -89,8 +89,11 @@ class UsersService(SQLAlchemyAsyncRepositoryService[models.User]):
         self,
         new_user: user.UserCreate,
     ) -> models.User:
+        self.password_policy.validate(
+            new_user.password,
+        )
         roles = await self.roles_service.require_many(
-            new_user.role_ids,
+            role_ids=new_user.role_ids,
         )
 
         instance = models.User(
@@ -106,7 +109,11 @@ class UsersService(SQLAlchemyAsyncRepositoryService[models.User]):
             roles=list(roles),
         )
 
-        return await self.create(instance)
+        created = await self.create(instance)
+
+        return await self.require_with_permissions(
+            created.id,
+        )
 
     async def require(
         self,
@@ -137,7 +144,7 @@ class UsersService(SQLAlchemyAsyncRepositoryService[models.User]):
         user.roles = list(roles)
 
         await self.update(user)
-        return await self.require_with_roles(user.id)
+        return await self.require_with_permissions(user.id)
 
     async def add_roles(
         self,
@@ -157,7 +164,7 @@ class UsersService(SQLAlchemyAsyncRepositoryService[models.User]):
         user.roles.extend(role for role in roles if role.id not in existing_role_ids)
 
         await self.update(user)
-        return await self.require_with_roles(user.id)
+        return await self.require_with_permissions(user.id)
 
     async def remove_roles(
         self,
@@ -173,7 +180,7 @@ class UsersService(SQLAlchemyAsyncRepositoryService[models.User]):
         user.roles = [role for role in user.roles if role.id not in role_ids_to_remove]
 
         await self.update(user)
-        return await self.require_with_roles(user.id)
+        return await self.require_with_permissions(user.id)
 
     async def require_with_roles(
         self,

@@ -1,15 +1,17 @@
 import typing
+from dataclasses import dataclass
 from datetime import datetime, UTC, timedelta
 
 import modern_di_fastapi
 import pytest
 from asgi_lifespan import LifespanManager
-from httpx import ASGITransport, AsyncClient
+from httpx import ASGITransport, AsyncClient, Response
 from polyfactory.factories.sqlalchemy_factory import SQLAlchemyFactory
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app import ioc
+from app import ioc, models
 from app.application import build_app
+from app.enums.permission_code import PermissionCode
 from app.resources.db import create_sa_engine
 from app.services import (
     UsersService,
@@ -23,12 +25,35 @@ from app.services import (
     PasswordPolicy, AuthService,
 )
 from app.settings import settings, PasswordPolicySettings
+from tests.factories.permission import PermissionFactory
 from tests.factories.role import RoleFactory
 from tests.factories.user import UserFactory
 
 if typing.TYPE_CHECKING:
     import fastapi
     import modern_di
+
+
+@dataclass(slots=True)
+class LoginResult:
+    response: Response
+    user: models.User
+    password: str
+    body: dict | None = None
+
+    @property
+    def access_token(self) -> str:
+        return self.body["access_token"]
+
+    @property
+    def refresh_token(self) -> str:
+        return self.body["refresh_token"]
+
+    @property
+    def auth_header(self) -> dict[str, str]:
+        return {
+            "Authorization": f"Bearer {self.access_token}",
+        }
 
 
 @pytest.fixture
@@ -82,7 +107,7 @@ async def db_session(
         di_container.reset_override()
 
 
-@pytest.fixture
+@pytest.fixture(autouse=True)
 async def set_async_session_in_base_sqlalchemy_factory(
     db_session: AsyncSession,
 ) -> typing.AsyncIterator[None]:
@@ -225,6 +250,43 @@ def frozen_clock():
     return FrozenClock()
 
 
+# @pytest.fixture
+# async def login(
+#     client: AsyncClient,
+#     password_service: PasswordService,
+#     set_async_session_in_base_sqlalchemy_factory,
+# ):
+#     async def _login(
+#         *,
+#         is_active: bool = True,
+#     ) -> dict[str, typing.Any]:
+#         role = await RoleFactory.create_async()
+#
+#         password = "Secret123!"
+#
+#         user = await UserFactory.create_async(
+#             roles=[role],
+#             is_active=is_active,
+#             password_hash=password_service.hash(password),
+#         )
+#
+#         response = await client.post(
+#             "/api/login",
+#             json={
+#                 "email": user.email,
+#                 "password": password,
+#             },
+#         )
+#
+#         return {
+#             "response": response,
+#             "user": user,
+#             "password": password,
+#             "body": response.json() if response.status_code == 200 else None,
+#         }
+#
+#     return _login
+
 @pytest.fixture
 async def login(
     client: AsyncClient,
@@ -233,9 +295,20 @@ async def login(
 ):
     async def _login(
         *,
+        permissions: typing.Sequence[PermissionCode] = (),
         is_active: bool = True,
     ) -> dict[str, typing.Any]:
-        role = await RoleFactory.create_async()
+
+        permission_models = [
+            await PermissionFactory.create_async(
+                code=permission.value,
+            )
+            for permission in permissions
+        ]
+
+        role = await RoleFactory.create_async(
+            permissions=permission_models,
+        )
 
         password = "Secret123!"
 
@@ -262,9 +335,56 @@ async def login(
 
     return _login
 
+@pytest.fixture
+async def login_user(
+    client: AsyncClient,
+    password_service: PasswordService,
+    set_async_session_in_base_sqlalchemy_factory,
+):
+    async def _login(
+        *,
+        permissions: typing.Sequence[PermissionCode] = (),
+        is_active: bool = True,
+    ) -> LoginResult:
+
+        permission_models = [
+            await PermissionFactory.create_async(
+                code=permission.value,
+            )
+            for permission in permissions
+        ]
+
+        role = await RoleFactory.create_async(
+            permissions=permission_models,
+        )
+
+        password = "Secret123!"
+
+        user = await UserFactory.create_async(
+            roles=[role],
+            is_active=is_active,
+            password_hash=password_service.hash(password),
+        )
+
+        response = await client.post(
+            "/api/login",
+            json={
+                "email": user.email,
+                "password": password,
+            },
+        )
+
+        return LoginResult(
+            response=response,
+            user=user,
+            password=password,
+            body=response.json() if response.status_code == 200 else None,
+        )
+
+    return _login
 
 @pytest.fixture
-async def login2(
+async def login_simple(
     client: AsyncClient,
     email: str,
     password: str,

@@ -98,7 +98,7 @@ async def get_user(
     user_id: UUID,
     users_service: UsersService = FromDI(UsersService),
 ) -> user.User:
-    instance = await users_service.require(user_id)
+    instance = await users_service.require_with_permissions(user_id)
     return user.User.model_validate(instance)
 
 
@@ -144,6 +144,29 @@ async def replace_roles(
     return await users_service.replace_roles(
         user_id,
         data.role_ids,
+    )
+
+@ROUTER.post(
+    "/users/{user_id}/roles/{role_id}",
+    response_model=user.User,
+    status_code=status.HTTP_200_OK,
+    dependencies=[
+        Depends(
+            RequireAllPermissions(
+                PermissionCode.USERS_UPDATE,
+                PermissionCode.ROLES_UPDATE,
+            ),
+        ),
+    ],
+)
+async def add_role(
+    user_id: UUID,
+    role_id: UUID,
+    users_service: UsersService = FromDI(UsersService),
+):
+    return await users_service.add_roles(
+        user_id,
+        [role_id],
     )
 
 @ROUTER.post(
@@ -210,7 +233,7 @@ async def change_password(
 @ROUTER.post(
     "/users/",
     response_model=user.User,
-    status_code=status.HTTP_200_OK,
+    status_code=status.HTTP_201_CREATED,
     dependencies=[
         Depends(
             RequirePermission(

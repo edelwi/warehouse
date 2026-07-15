@@ -1,3 +1,5 @@
+import uuid
+
 from polyfactory import Use, Ignore
 from polyfactory.factories.sqlalchemy_factory import SQLAlchemyFactory
 
@@ -22,4 +24,4 @@ class UserFactory(SQLAlchemyFactory[models.User]):
     is_active = True
     is_verified = True
 
-    # roles = Ignore()
+    roles = Ignore()

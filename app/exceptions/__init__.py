@@ -14,7 +14,7 @@ async def duplicate_key_error_handler(
     _: Request, exc: DuplicateKeyError
 ) -> JSONResponse:
     return JSONResponse(
-        status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+        status_code=status.HTTP_409_CONFLICT,
         content={"detail": exc.detail},
     )
 

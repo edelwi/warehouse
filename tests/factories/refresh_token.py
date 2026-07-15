@@ -1,6 +1,6 @@
 from datetime import UTC, datetime, timedelta
 
-from polyfactory import Use
+from polyfactory import Use, Ignore
 from polyfactory.factories.sqlalchemy_factory import SQLAlchemyFactory
 from uuid6 import uuid7
 
@@ -25,3 +25,4 @@ class RefreshTokenFactory(SQLAlchemyFactory[models.RefreshToken]):
     )
 
     revoked_at = None
+    user = Ignore()

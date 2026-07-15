@@ -14,12 +14,12 @@ from app.services import (
     UsersService,
     LogsService,
     PasswordService,
-    JwtService, TokenHasher, AuthService,
+    JwtService, TokenHasher, AuthService, PermissionsService,
 )
 from app.services.clock import Clock
 from app.services.password_policy import PasswordPolicy
 from app.services.refresh_token import RefreshTokensService
-from app.settings import settings
+from app.settings import settings, PasswordPolicySettings
 
 
 class Dependencies(Group):
@@ -32,7 +32,14 @@ class Dependencies(Group):
         creator=create_session,
         cache_settings=providers.CacheSettings(finalizer=close_session),
     )
-
+    permissions_service = providers.Factory(
+        scope=Scope.REQUEST,
+        creator=PermissionsService,
+        kwargs={
+            "session": session,
+            "auto_commit": True,
+        },
+    )
     decks_service = providers.Factory(
         scope=Scope.REQUEST,
         creator=DecksService,
@@ -54,16 +61,20 @@ class Dependencies(Group):
             "auto_commit": True,
         },
     )
+    password_policy = providers.Factory(
+        scope=Scope.REQUEST,
+        creator=PasswordPolicy,
+        kwargs={"settings": PasswordPolicySettings()},
+    )
     users_service = providers.Factory(
         scope=Scope.REQUEST,
         creator=UsersService,
         kwargs={
             "auto_commit": True,
             "session": session,
-            # "roles_repository": RoleRepository,
-            "roles_service": RolesService,
+            "roles_service": roles_service,
             "password_service": password_service,
-            "password_policy": PasswordPolicy,
+            "password_policy": password_policy,
         },
     )
     logs_service = providers.Factory(
