@@ -30,10 +30,34 @@ class PermissionNotFound(NotFoundError):
         super().__init__(f"Permission not found: {permission}")
 
 
+class EntityNotFound(NotFoundError):
+    entity_name = "Entity"
+
+    def __init__(self, **kwargs):
+        criteria = [
+            f"{k}={v}"
+            for k, v in kwargs.items()
+            if v is not None
+        ]
+        message = ", ".join(criteria) if criteria else "unknown criteria"
+        super().__init__(f"{self.entity_name} not found: {message}")
+
+class ProductNotFound(NotFoundError):
+    entity_name = "Product"
+
+class WarehouseNotFound(EntityNotFound):
+    entity_name = "Warehouse"
+
+class InventoryNotFound(EntityNotFound):
+    entity_name = "Inventory"
+
 class UserAlreadyExists(ConflictError):
     def __init__(self, email: str):
         super().__init__(f"User '{email}' already exists")
 
+class WarehouseInactive(ConflictError):
+    def __init__(self, id: UUID ):
+        super().__init__(f"Warehouse '{id}' is inactive")
 
 class WeakPasswordError(BusinessRuleError):
     def __init__(self, errors: list[str]):

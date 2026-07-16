@@ -1,4 +1,5 @@
 from datetime import timedelta
+from pathlib import Path
 
 import pydantic_settings
 from lite_bootstrap import FastAPIConfig
@@ -40,6 +41,10 @@ class Settings(pydantic_settings.BaseSettings):
 
     jwt_issuer: str = "wh-api"
     jwt_audience: str = "wh-api"
+
+    media_root: Path = Path("./media")
+
+    media_url: str = "/media"
 
     model_config = SettingsConfigDict(
         env_file=(

@@ -11,3 +11,7 @@ from .user import User
 from .log import Log
 from .permission import Permission
 from .refresh_token import RefreshToken
+from .warehouse import Warehouse
+from .inventory import Inventory
+from .product import Product
+from .stock_movement import StockMovement

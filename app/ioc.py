@@ -17,6 +17,7 @@ from app.services import (
 from app.services.clock import Clock
 from app.services.password_policy import PasswordPolicy
 from app.services.refresh_token import RefreshTokensService
+from app.services.storage.models import LocalStorageService
 from app.settings import settings, PasswordPolicySettings
 
 
@@ -102,5 +103,12 @@ class Dependencies(Group):
             "refresh_tokens_service": refresh_tokens_service,
             "password_service": password_service,
             "jwt_service": jwt_service,
+        },
+    )
+    storage_service = providers.Factory(
+        creator=LocalStorageService,
+        kwargs={
+            "media_root": settings.media_root,
+            "media_url": settings.media_url,
         },
     )

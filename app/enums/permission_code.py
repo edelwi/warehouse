@@ -20,6 +20,16 @@ class PermissionCode(StrEnum):
     LOGS_READ = "logs:read"
     LOGS_DELETE = "logs:delete"
 
+    WAREHOUSES_READ = "warehouses:read"
+    WAREHOUSES_CREATE = "warehouses:create"
+    WAREHOUSES_UPDATE = "warehouses:update"
+    WAREHOUSES_DELETE = "warehouses:delete"
+
+    PRODUCTS_READ = "products:read"
+    PRODUCTS_CREATE = "products:create"
+    PRODUCTS_UPDATE = "products:update"
+    PRODUCTS_DELETE = "products:delete"
+
 
 USER_READ_PERMISSIONS = [
     PermissionCode.USERS_READ,

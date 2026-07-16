@@ -9,9 +9,10 @@ from opentelemetry.instrumentation.asyncpg import AsyncPGInstrumentor
 from opentelemetry.instrumentation.sqlalchemy import SQLAlchemyInstrumentor
 
 from app import exceptions, ioc, auth
-from app.api import roles, users, logs, permissions, auth
+from app.api import roles, users, logs, permissions, auth, warehouses
 from app.exceptions.base import ApplicationError
 from app.settings import settings
+from fastapi.staticfiles import StaticFiles
 
 
 if typing.TYPE_CHECKING:
@@ -24,6 +25,7 @@ def include_routers(app: fastapi.FastAPI) -> None:
     app.include_router(users.ROUTER, prefix="/api")
     app.include_router(logs.ROUTER, prefix="/api")
     app.include_router(auth.ROUTER, prefix="/api")
+    app.include_router(warehouses.ROUTER, prefix="/api")
 
 def build_app() -> fastapi.FastAPI:
     di_container = modern_di.Container(groups=[ioc.Dependencies])
@@ -39,6 +41,11 @@ def build_app() -> fastapi.FastAPI:
 
     modern_di_fastapi.setup_di(app, di_container)
     include_routers(app)
+    app.mount(
+        settings.media_url,
+        StaticFiles(directory=settings.media_root),
+        name="media",
+    )
     app.add_exception_handler(
         ApplicationError,
         exceptions.application_exception_handler,  # ty: ignore[invalid-argument-type]
