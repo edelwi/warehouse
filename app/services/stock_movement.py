@@ -6,11 +6,14 @@ from advanced_alchemy.service import SQLAlchemyAsyncRepositoryService
 from sqlalchemy.orm.interfaces import ORMOption
 
 from app import models
+from app.enums.log_action import LogAction
+from app.enums.log_entity import LogEntity
 from app.enums.stock_movement_operation import StockMovementOperation
 from app.exceptions.common import StockMovementNotFound
 from app.repositories.stock_movement import StockMovementRepository
-from app.schemas import stock_movement
+from app.schemas import stock_movement, log
 from app.schemas.stock_movement import StockMovementCreate
+from app.services import LogsService, transactional
 from app.services.inventory import InventoriesService
 from app.services.product import ProductsService
 from app.services.warehouse import WarehousesService
@@ -27,14 +30,17 @@ class StockMovementsService(SQLAlchemyAsyncRepositoryService[models.StockMovemen
         warehouses_service: WarehousesService,
         products_service: ProductsService,
         inventories_service: InventoriesService,
+        logs_service: LogsService,
     ):
         super().__init__(
             session=session,
             auto_commit=auto_commit,
         )
+        self.session = session
         self.warehouses_service = warehouses_service
         self.products_service = products_service
         self.inventories_service = inventories_service
+        self.logs_service = logs_service
 
     def _build_movement(
             self,
@@ -75,11 +81,34 @@ class StockMovementsService(SQLAlchemyAsyncRepositoryService[models.StockMovemen
             record: StockMovementCreate,
             created_by: UUID,
     ) -> models.StockMovement:
-        return await self.create_movement(
-            operation=StockMovementOperation.RECEIPT,
-            record=record,
-            created_by=created_by,
-        )
+        async with transactional(self.session):
+            movement = await self._execute_movement(
+                operation=StockMovementOperation.RECEIPT,
+                record=record,
+                created_by=created_by,
+            )
+            await self.logs_service.audit(
+                log.LogCreate(
+                    user_id=created_by,
+                    action=LogAction.RECEIPT,
+                    entity=LogEntity.INVENTORY,
+                    entity_id=movement.id,
+                    description=(
+                        f"Inventory receipt: "
+                        f"{record.quantity} units "
+                        f"of product {record.product_id} "
+                        f"to warehouse {record.warehouse_id}"
+                    ),
+                    details={
+                        "warehouse_id": str(record.warehouse_id),
+                        "product_id": str(record.product_id),
+                        "quantity": str(record.quantity),
+                        "movement_id": str(movement.id),
+                        "operation": StockMovementOperation.RECEIPT.value,
+                    },
+                ),
+            )
+        return movement
 
     async def issue(
             self,
@@ -87,12 +116,34 @@ class StockMovementsService(SQLAlchemyAsyncRepositoryService[models.StockMovemen
             record: StockMovementCreate,
             created_by: UUID,
     ) -> models.StockMovement:
-        return await self.create_movement(
-            operation=StockMovementOperation.ISSUE,
-            record=record,
-            created_by=created_by,
-        )
-
+        async with transactional(self.session):
+            movement = await self._execute_movement(
+                operation=StockMovementOperation.ISSUE,
+                record=record,
+                created_by=created_by,
+            )
+            await self.logs_service.audit(
+                log.LogCreate(
+                    user_id=created_by,
+                    action=LogAction.ISSUE,
+                    entity=LogEntity.INVENTORY,
+                    entity_id=movement.id,
+                    description=(
+                        f"Inventory issue: "
+                        f"{record.quantity} units "
+                        f"of product {record.product_id} "
+                        f"to warehouse {record.warehouse_id}"
+                    ),
+                    details={
+                        "warehouse_id": str(record.warehouse_id),
+                        "product_id": str(record.product_id),
+                        "quantity": str(record.quantity),
+                        "movement_id": str(movement.id),
+                        "operation": StockMovementOperation.ISSUE.value
+                    },
+                ),
+            )
+        return movement
 
     async def list_for_product(
         self,
@@ -102,7 +153,7 @@ class StockMovementsService(SQLAlchemyAsyncRepositoryService[models.StockMovemen
         load: Sequence[ORMOption] | None = None,
         limit: int | None = None,
         offset: int | None = None,
-    ) -> list[models.StockMovement]:
+    ) -> tuple[list[models.StockMovement], int]:
         return await self.repository.list_for_product(
             warehouse_id=warehouse_id,
             product_id=product_id,
@@ -118,12 +169,24 @@ class StockMovementsService(SQLAlchemyAsyncRepositoryService[models.StockMovemen
         load: Sequence[ORMOption] | None = None,
         limit: int | None = None,
         offset: int | None = None,
-    ) -> list[models.StockMovement]:
+    ) -> tuple[list[models.StockMovement], int]:
         return await self.repository.list_for_warehouse(
             warehouse_id=warehouse_id, load=load, limit=limit, offset=offset
         )
 
-    async def create_movement(
+    async def list_movements(
+            self,
+        *,
+        warehouse_id: UUID | None = None,
+        product_id: UUID | None = None,
+        limit: int,
+        offset: int,
+    )-> tuple[list[models.StockMovement], int]:
+        return await self.repository.list_with_relations(
+            warehouse_id=warehouse_id, product_id=product_id, limit=limit, offset=offset
+        )
+
+    async def _execute_movement(
             self,
             *,
             operation: StockMovementOperation,

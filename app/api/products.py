@@ -6,6 +6,8 @@ from fastapi import Query, Depends, Body, Path
 from fastapi import status
 from modern_di_fastapi import FromDI
 
+from app.auth.current_user import CurrentUser
+from app.auth.dependencies import get_current_user
 from app.auth.permissions import RequirePermission
 from app.enums.permission_code import PermissionCode
 from app.enums.product_sort import ProductSort
@@ -75,9 +77,10 @@ async def list_products(
 )
 async def create_product(
     data: ProductCreate,
+    current_user: CurrentUser = Depends(get_current_user),
     products_service: ProductsService = FromDI(ProductsService),
 ) -> Product:
-    instance = await products_service.create_product(data=data)
+    instance = await products_service.create_product(data=data, created_by=current_user.id)
     return Product.model_validate(instance)
 
 
@@ -157,8 +160,9 @@ async def update_product(
     products_service: ProductsService = FromDI(ProductsService),
     data: ProductUpdate = Body(...),
     product_id: UUID = Path(...),
+    current_user: CurrentUser = Depends(get_current_user),
 ) -> Product:
-    updated = await products_service.update_product(product_id=product_id, data=data)
+    updated = await products_service.update_product(product_id=product_id, data=data, created_by=current_user.id)
     return Product.model_validate(updated)
 
 
@@ -175,10 +179,12 @@ async def update_product(
     ],
 )
 async def delete_product(
+    current_user: CurrentUser = Depends(get_current_user),
     products_service: ProductsService = FromDI(ProductsService),
     product_id: UUID = Path(...),
 ) -> Product:
     deleted = await products_service.delete_product(
-        product_id=product_id
+        product_id=product_id,
+        created_by=current_user.id
     )
     return Product.model_validate(deleted)

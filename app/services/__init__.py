@@ -1,3 +1,4 @@
+from contextlib import asynccontextmanager
 from decimal import Decimal
 
 from .permission import PermissionsService
@@ -14,3 +15,11 @@ from .auth import AuthService
 
 
 DECIMAL_ZERO = Decimal("0")
+
+@asynccontextmanager
+async def transactional(session):
+    if session.in_transaction():
+        yield
+    else:
+        async with session.begin():
+            yield

@@ -30,7 +30,12 @@ class LogsService(SQLAlchemyAsyncRepositoryService[models.Log]):
         return await self.create_many([models.Log(**_log.model_dump()) for _log in logs])
 
 
-    async def fetch(self, log_id: UUID) -> log.Log:
+    async def require(self, log_id: UUID) -> log.Log:
         return await self.get_one(
             models.Log.id == log_id,
+        )
+
+    async def audit(self, data: log.LogCreate) -> log.Log:
+        return await self.create(
+            data=data.model_dump()
         )

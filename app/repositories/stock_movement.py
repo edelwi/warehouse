@@ -11,20 +11,6 @@ from app import models
 class StockMovementRepository(SQLAlchemyAsyncRepository[models.StockMovement]):
     model_type = models.StockMovement
 
-    # async def list_for_product(
-    #     self,
-    #     product_id: UUID,
-    #     *,
-    #     limit: int | None = None,
-    #     offset: int | None = None,
-    # ) -> list[models.StockMovement]:
-    #     return await self.list(
-    #         models.StockMovement.product_id == product_id,
-    #         order_by=models.StockMovement.created_at.desc(),
-    #         limit=limit,
-    #         offset=offset,
-    #     )
-
     async def list_for_warehouse(
         self,
         warehouse_id: UUID,
@@ -32,8 +18,8 @@ class StockMovementRepository(SQLAlchemyAsyncRepository[models.StockMovement]):
         load: Sequence[ORMOption] | None = None,
         limit: int | None = None,
         offset: int | None = None,
-    ) -> list[models.StockMovement]:
-        return await self.list(
+    ) -> tuple[list[models.StockMovement], int]:
+        return await self.list_and_count(
             models.StockMovement.warehouse_id == warehouse_id,
             load=load,
             order_by=(models.StockMovement.created_at.desc()),
@@ -49,7 +35,7 @@ class StockMovementRepository(SQLAlchemyAsyncRepository[models.StockMovement]):
             load: Sequence[ORMOption] | None = None,
             limit: int | None = None,
             offset: int | None = None,
-    ) -> list[models.StockMovement]:
+    ) -> tuple[list[models.StockMovement], int]:
         filters = [
             models.StockMovement.product_id == product_id,
         ]
@@ -59,7 +45,7 @@ class StockMovementRepository(SQLAlchemyAsyncRepository[models.StockMovement]):
                 models.StockMovement.warehouse_id == warehouse_id,
             )
 
-        return await self.list(
+        return await self.list_and_count(
             *filters,
             load=load,
             limit=limit,
@@ -74,8 +60,8 @@ class StockMovementRepository(SQLAlchemyAsyncRepository[models.StockMovement]):
         *,
         limit: int | None = None,
         offset: int | None = None,
-    ) -> list[models.StockMovement]:
-        return await self.list(
+    ) -> tuple[list[models.StockMovement], int]:
+        return await self.list_and_count(
             models.StockMovement.product_id == product_id,
             models.StockMovement.warehouse_id == warehouse_id,
             load=[

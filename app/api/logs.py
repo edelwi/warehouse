@@ -72,5 +72,5 @@ async def get_log(
     log_id: UUID,
     logs_service: LogsService = FromDI(LogsService),
 ) -> log.Log:
-    instance = await logs_service.fetch(log_id)
+    instance = await logs_service.require(log_id)
     return log.Log.model_validate(instance)

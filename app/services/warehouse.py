@@ -10,9 +10,12 @@ from advanced_alchemy.utils.dataclass import Empty
 from sqlalchemy.orm.interfaces import ORMOption
 
 from app import models
+from app.enums.log_action import LogAction
+from app.enums.log_entity import LogEntity
 from app.exceptions.common import WarehouseInactive
 from app.repositories.warehouse import WarehouseRepository
-from app.schemas import warehouse
+from app.schemas import warehouse, log
+from app.services import transactional, LogsService
 
 if TYPE_CHECKING:
     pass
@@ -21,6 +24,21 @@ if TYPE_CHECKING:
 class WarehousesService(SQLAlchemyAsyncRepositoryService[models.Warehouse]):
 
     repository_type = WarehouseRepository
+
+    def __init__(
+        self,
+        *,
+        session,
+        auto_commit: bool,
+        logs_service: LogsService,
+    ):
+        super().__init__(
+            session=session,
+            auto_commit=auto_commit,
+        )
+        self.session = session
+        self.logs_service = logs_service
+
 
     async def require(
         self,
@@ -57,30 +75,96 @@ class WarehousesService(SQLAlchemyAsyncRepositoryService[models.Warehouse]):
     async def create_warehouse(
         self,
         data: warehouse.WarehouseCreate,
+        created_by: UUID,
     ) -> models.Warehouse:
-        return await self.create(
-            data.model_dump(),
-        )
+        async with transactional(self.session):
+            wh = await self.create(
+                data.model_dump(),
+            )
+            await self.logs_service.audit(
+                log.LogCreate(
+                    user_id=created_by,
+                    action=LogAction.CREATE,
+                    entity=LogEntity.WAREHOUSE,
+                    entity_id=wh.id,
+                    description="Warehouse created",
+                    details={
+                        "code": wh.code,
+                        "name": wh.name,
+                        "description": wh.description,
+                        "is_active": wh.is_active,
+                    },
+                ),
+            )
+
+        return wh
 
     async def update_warehouse(
         self,
         warehouse_id: UUID,
         data: warehouse.WarehouseUpdate,
+        created_by: UUID,
     ) -> models.Warehouse:
-        return await self.update(
-            data.model_dump(exclude_unset=True),
-            item_id=warehouse_id,
-        )
+        async with transactional(self.session):
+            wh = await self.update(
+                data.model_dump(exclude_unset=True),
+                item_id=warehouse_id,
+            )
+            changes = {}
+            for field, new_value in data.model_dump(exclude_unset=True).items():
+                old_value = getattr(wh, field)
+                if old_value != new_value:
+                    changes[field] = {
+                        "old": old_value,
+                        "new": new_value,
+                    }
+            await self.logs_service.audit(
+                log.LogCreate(
+                    user_id=created_by,
+                    action=LogAction.UPDATE,
+                    entity=LogEntity.WAREHOUSE,
+                    entity_id=wh.id,
+                    description="Warehouse updated",
+                    details={
+                        "changes": changes,
+                    },
+                ),
+            )
+        return wh
 
     async def delete_warehouse(
         self,
         warehouse_id: UUID,
+            created_by: UUID,
     ) -> models.Warehouse:
-        wh = await self.require(warehouse_id)
+        async with transactional(self.session):
+            wh = await self.require(warehouse_id)
+            old_values = {
+                "is_active": wh.is_active,
+            }
+            wh.is_active = False
 
-        wh.is_active = False
+            updated = await self.repository.update(wh)
 
-        return await self.repository.update(wh)
+            changes = {
+                "is_active": {
+                    "old": old_values["is_active"],
+                    "new": wh.is_active,
+                }
+            }
+            await self.logs_service.audit(
+                log.LogCreate(
+                    user_id=created_by,
+                    action=LogAction.DELETE,
+                    entity=LogEntity.WAREHOUSE,
+                    entity_id=wh.id,
+                    description="Warehouse deleted",
+                    details={
+                        "changes": changes,
+                    },
+                ),
+            )
+        return updated
 
     # async def list_warehouses(
     #     self,

@@ -30,6 +30,12 @@ class PermissionCode(StrEnum):
     PRODUCTS_UPDATE = "products:update"
     PRODUCTS_DELETE = "products:delete"
 
+    STOCK_MOVEMENTS_READ = "stock-movements:read"
+    STOCK_MOVEMENTS_CREATE = "stock-movements:create"
+    STOCK_MOVEMENTS_UPDATE = "stock-movements:update"
+    STOCK_MOVEMENTS_DELETE = "stock-movements:delete"
+    STOCK_MOVEMENTS_ISSUE = "stock-movements:issue"
+    STOCK_MOVEMENTS_RECEIPT = "stock-movements:receipt"
 
 USER_READ_PERMISSIONS = [
     PermissionCode.USERS_READ,

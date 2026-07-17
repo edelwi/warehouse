@@ -9,9 +9,12 @@ from advanced_alchemy.utils.dataclass import Empty
 from sqlalchemy.orm.interfaces import ORMOption
 
 from app import models
+from app.enums.log_action import LogAction
+from app.enums.log_entity import LogEntity
 from app.models import Product
 from app.repositories.product import ProductRepository
-from app.schemas import product
+from app.schemas import product, log
+from app.services import LogsService, transactional
 
 if TYPE_CHECKING:
     pass
@@ -20,6 +23,20 @@ if TYPE_CHECKING:
 class ProductsService(SQLAlchemyAsyncRepositoryService[models.Product]):
 
     repository_type = ProductRepository
+
+    def __init__(
+        self,
+        *,
+        session,
+        auto_commit: bool,
+        logs_service: LogsService,
+    ):
+        super().__init__(
+            session=session,
+            auto_commit=auto_commit,
+        )
+        self.session = session
+        self.logs_service = logs_service
 
     async def require(
             self,
@@ -69,27 +86,94 @@ class ProductsService(SQLAlchemyAsyncRepositoryService[models.Product]):
     async def create_product(
         self,
         data: product.ProductCreate,
+        created_by: UUID,
     ) -> models.Product:
-        return await self.create(
-            data.model_dump(),
-        )
+        async with transactional(self.session):
+            product = await self.create(
+                data.model_dump(),
+            )
+            await self.logs_service.audit(
+                log.LogCreate(
+                    user_id=created_by,
+                    action=LogAction.CREATE,
+                    entity=LogEntity.PRODUCT,
+                    entity_id=product.id,
+                    description="Product created",
+                    details={
+                        "product_id": str(product.id),
+                        "sku": product.sku,
+                        "barcode": product.barcode,
+                        "name": product.name,
+                        "unit": product.unit,
+                        "is_active": product.is_active,
+                    },
+                ),
+            )
+        return product
 
     async def update_product(
         self,
         product_id: UUID,
         data: product.ProductUpdate,
+        created_by: UUID,
     ) -> models.Product:
-        return await self.update(
-            data.model_dump(exclude_unset=True),
-            item_id=product_id,
-        )
+        async with transactional(self.session):
+            product = await self.update(
+                data.model_dump(exclude_unset=True),
+                item_id=product_id,
+            )
+            changes = {}
+            for field, new_value in data.model_dump(exclude_unset=True).items():
+                old_value = getattr(product, field)
+                if old_value != new_value:
+                    changes[field] = {
+                        "old": old_value,
+                        "new": new_value,
+                    }
+            await self.logs_service.audit(
+                log.LogCreate(
+                    user_id=created_by,
+                    action=LogAction.UPDATE,
+                    entity=LogEntity.PRODUCT,
+                    entity_id=product.id,
+                    description="Product updated",
+                    details={
+                        "changes": changes,
+                    },
+                ),
+            )
+        return product
 
     async def delete_product(
             self,
             product_id: UUID,
+            created_by: UUID,
     ) -> models.Product:
-        product = await self.require(product_id)
+        async with transactional(self.session):
+            product = await self.require(product_id)
+            old_values = {
+                "is_active": product.is_active,
+            }
+            product.is_active = False
 
-        product.is_active = False
+            updated = await self.repository.update(product)
 
-        return await self.repository.update(product)
+            changes = {
+                "is_active": {
+                    "old": old_values["is_active"],
+                    "new": product.is_active,
+                }
+            }
+            await self.logs_service.audit(
+                log.LogCreate(
+                    user_id=created_by,
+                    action=LogAction.DELETE,
+                    entity=LogEntity.PRODUCT,
+                    entity_id=product.id,
+                    description="Product deleted",
+                    details={
+                        "changes": changes,
+                    },
+                ),
+            )
+        return updated

@@ -6,6 +6,8 @@ from advanced_alchemy.filters import LimitOffset, OrderBy
 from fastapi import Query, Depends, Body, Path
 from modern_di_fastapi import FromDI
 
+from app.auth.current_user import CurrentUser
+from app.auth.dependencies import get_current_user
 from app.auth.permissions import RequirePermission, RequireAllPermissions
 from app.enums.permission_code import PermissionCode
 from app.enums.sort_direction import SortDirection
@@ -80,11 +82,16 @@ async def get(
     ],
 )
 async def update_warehouse(
+    current_user: CurrentUser = Depends(get_current_user),
     warehouse_id: UUID = Path(...),
     data: WarehouseUpdate = Body(...),
     warehouse_service: WarehousesService = FromDI(WarehousesService),
 ) -> Warehouse:
-    updated = await warehouse_service.update_warehouse(warehouse_id=warehouse_id, data=data)
+    updated = await warehouse_service.update_warehouse(
+        warehouse_id=warehouse_id,
+        data=data,
+        created_by=current_user.id,
+    )
     return Warehouse.model_validate(updated)
 
 
@@ -102,9 +109,10 @@ async def update_warehouse(
 )
 async def delete_warehouse(
     warehouse_id: UUID = Path(...),
+    current_user: CurrentUser = Depends(get_current_user),
     warehouse_service: WarehousesService = FromDI(WarehousesService),
 ) -> Warehouse:
-    deleted = await warehouse_service.delete_warehouse(warehouse_id=warehouse_id)
+    deleted = await warehouse_service.delete_warehouse(warehouse_id=warehouse_id, created_by=current_user.id)
     return Warehouse.model_validate(deleted)
 
 
@@ -170,7 +178,8 @@ async def list_warehouses(
 )
 async def create_warehouse(
     data: WarehouseCreate = Body(...),
+    current_user: CurrentUser = Depends(get_current_user),
     warehouse_service: WarehousesService = FromDI(WarehousesService),
 ) -> Warehouse:
-    instance = await warehouse_service.create_warehouse(data)
+    instance = await warehouse_service.create_warehouse(data=data, created_by=current_user.id)
     return Warehouse.model_validate(instance)

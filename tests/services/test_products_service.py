@@ -71,7 +71,7 @@ async def test_create_product(
         internal_comment="Comment",
     )
 
-    created = await products_service.create_product(data)
+    created = await products_service.create_product(data, uuid7())
 
     assert created.id is not None
     assert created.sku == "SKU-001"

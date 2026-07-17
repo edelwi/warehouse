@@ -73,7 +73,7 @@ class Dependencies(Group):
     logs_service = providers.Factory(
         scope=Scope.REQUEST,
         creator=LogsService,
-        kwargs={"auto_commit": True, "session": session},
+        kwargs={"auto_commit": False, "session": session},
     )
     clock = providers.Factory(
         creator=Clock,
@@ -121,7 +121,8 @@ class Dependencies(Group):
         creator=WarehousesService,
         kwargs={
             "session": session,
-            "auto_commit": True,
+            "auto_commit": False,
+            "logs_service": logs_service,
         }
     )
     products_service = providers.Factory(
@@ -129,7 +130,8 @@ class Dependencies(Group):
         creator=ProductsService,
         kwargs={
             "session": session,
-            "auto_commit": True,
+            "auto_commit": False,
+            "logs_service": logs_service,
         }
     )
 
@@ -138,7 +140,7 @@ class Dependencies(Group):
         creator=InventoriesService,
         kwargs={
             "session": session,
-            "auto_commit": True,
+            "auto_commit": False,
         }
     )
 
@@ -147,9 +149,10 @@ class Dependencies(Group):
         creator=StockMovementsService,
         kwargs={
             "session": session,
-            "auto_commit": True,
+            "auto_commit": False,
             "warehouses_service": warehouses_service,
             "inventories_service": inventories_service,
             "products_service": products_service,
+            "logs_service": logs_service,
         }
     )

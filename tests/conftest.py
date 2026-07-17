@@ -23,7 +23,7 @@ from app.services import (
     RefreshTokensService,
     TokenHasher,
     PasswordPolicy,
-    AuthService,
+    AuthService, LogsService,
 )
 from app.services.inventory import InventoriesService
 from app.services.product import ProductsService
@@ -172,25 +172,14 @@ def jwt_service(
 def password_service() -> PasswordService:
     return PasswordService()
 
-
 @pytest.fixture
-def roles_service(
-    db_session: AsyncSession,
-) -> RolesService:
-    return RolesService(
+def logs_service(
+        db_session: AsyncSession,
+) -> LogsService:
+    return LogsService(
         session=db_session,
         auto_commit=True,
-        permissions_service=PermissionsService(
-            session=db_session,
-            auto_commit=True,
-        ),
     )
-
-
-@pytest.fixture
-def clock() -> Clock:
-    return Clock()
-
 
 @pytest.fixture
 def permissions_service(
@@ -200,6 +189,24 @@ def permissions_service(
         session=db_session,
         auto_commit=True,
     )
+
+
+@pytest.fixture
+def roles_service(
+    db_session: AsyncSession,
+) -> RolesService:
+    return RolesService(
+        session=db_session,
+        auto_commit=True,
+        permissions_service=permissions_service
+    )
+
+
+@pytest.fixture
+def clock() -> Clock:
+    return Clock()
+
+
 
 
 @pytest.fixture
@@ -220,7 +227,8 @@ def warehouses_service(
 ) -> WarehousesService:
     return WarehousesService(
         session=db_session,
-        auto_commit=True,
+        auto_commit=False,
+        logs_service=logs_service,
     )
 
 
@@ -231,6 +239,7 @@ def products_service(
     return ProductsService(
         session=db_session,
         auto_commit=True,
+        logs_service=logs_service,
     )
 
 
@@ -257,6 +266,8 @@ def stock_movements_service(
         warehouses_service=warehouses_service,
         inventories_service=inventories_service,
         products_service=products_service,
+        logs_service=logs_service,
+
     )
 
 

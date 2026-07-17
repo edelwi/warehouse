@@ -72,6 +72,7 @@ async def test_update_warehouse(
             name="Updated",
             description="Updated description",
         ),
+        created_by=uuid7(),
     )
 
     assert updated.id == instance.id
@@ -89,6 +90,7 @@ async def test_delete_warehouse(
 
     deleted = await warehouses_service.delete_warehouse(
         warehouse_id=instance.id,
+        created_by=uuid7(),
     )
 
     assert deleted.is_active is False

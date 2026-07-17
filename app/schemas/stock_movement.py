@@ -57,7 +57,7 @@ class StockMovementWithDetails(StockMovement):
     created_by_user: User
 
 
-class StockMovementRole(Base):
+class PaginatedStockMovement(Base):
     items: list[StockMovement]
     total: int
     limit: int
