@@ -1,3 +1,5 @@
+from decimal import Decimal
+
 from .permission import PermissionsService
 from .role import RolesService
 from .user import UsersService
@@ -9,3 +11,6 @@ from .clock import Clock
 from .token_hasher import TokenHasher
 from .refresh_token import RefreshTokensService
 from .auth import AuthService
+
+
+DECIMAL_ZERO = Decimal("0")

@@ -15,9 +15,11 @@ from app.services import (
     JwtService, TokenHasher, AuthService, PermissionsService,
 )
 from app.services.clock import Clock
+from app.services.inventory import InventoriesService
 from app.services.password_policy import PasswordPolicy
 from app.services.product import ProductsService
 from app.services.refresh_token import RefreshTokensService
+from app.services.stock_movement import StockMovementsService
 from app.services.storage.models import LocalStorageService
 from app.services.warehouse import WarehousesService
 from app.settings import settings, PasswordPolicySettings
@@ -128,5 +130,26 @@ class Dependencies(Group):
         kwargs={
             "session": session,
             "auto_commit": True,
+        }
+    )
+
+    inventories_service = providers.Factory(
+        scope=Scope.REQUEST,
+        creator=InventoriesService,
+        kwargs={
+            "session": session,
+            "auto_commit": True,
+        }
+    )
+
+    stock_movements_service = providers.Factory(
+        scope=Scope.REQUEST,
+        creator=StockMovementsService,
+        kwargs={
+            "session": session,
+            "auto_commit": True,
+            "warehouses_service": warehouses_service,
+            "inventories_service": inventories_service,
+            "products_service": products_service,
         }
     )

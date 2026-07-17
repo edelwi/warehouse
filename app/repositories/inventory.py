@@ -26,8 +26,8 @@ class InventoryRepository(SQLAlchemyAsyncRepository[models.Inventory]):
         )
         if inventory is None:
             raise InventoryNotFound(
-                warehouse_id,
-                product_id,
+                warehouse_id=warehouse_id,
+                product_id=product_id,
             )
 
         return inventory

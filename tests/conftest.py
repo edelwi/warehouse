@@ -22,9 +22,12 @@ from app.services import (
     PermissionsService,
     RefreshTokensService,
     TokenHasher,
-    PasswordPolicy, AuthService,
+    PasswordPolicy,
+    AuthService,
 )
+from app.services.inventory import InventoriesService
 from app.services.product import ProductsService
+from app.services.stock_movement import StockMovementsService
 from app.services.warehouse import WarehousesService
 from app.settings import settings, PasswordPolicySettings
 from tests.factories.permission import PermissionFactory
@@ -119,6 +122,7 @@ async def set_async_session_in_base_sqlalchemy_factory(
     finally:
         SQLAlchemyFactory.__async_session__ = None
 
+
 @pytest.fixture
 def users_service(
     db_session: AsyncSession,
@@ -132,6 +136,7 @@ def users_service(
         password_service=password_service,
         password_policy=PasswordPolicy(settings=PasswordPolicySettings()),
     )
+
 
 # @pytest.fixture
 # def users_service(
@@ -208,6 +213,7 @@ def refresh_tokens_service(
         clock=Clock(),
     )
 
+
 @pytest.fixture
 def warehouses_service(
     db_session: AsyncSession,
@@ -229,11 +235,37 @@ def products_service(
 
 
 @pytest.fixture
+def inventories_service(
+    db_session: AsyncSession,
+) -> InventoriesService:
+    return InventoriesService(
+        session=db_session,
+        auto_commit=True,
+    )
+
+
+@pytest.fixture
+def stock_movements_service(
+    db_session: AsyncSession,
+    warehouses_service: WarehousesService,
+    inventories_service: InventoriesService,
+    products_service: ProductsService,
+) -> StockMovementsService:
+    return StockMovementsService(
+        session=db_session,
+        auto_commit=True,
+        warehouses_service=warehouses_service,
+        inventories_service=inventories_service,
+        products_service=products_service,
+    )
+
+
+@pytest.fixture
 def auth_service(
-        users_service: UsersService,
-        refresh_tokens_service: RefreshTokensService,
-        jwt_service: JwtService,
-        password_service: PasswordService,
+    users_service: UsersService,
+    refresh_tokens_service: RefreshTokensService,
+    jwt_service: JwtService,
+    password_service: PasswordService,
 ) -> AuthService:
     return AuthService(
         users_service=users_service,
@@ -309,6 +341,7 @@ def frozen_clock():
 #
 #     return _login
 
+
 @pytest.fixture
 async def login(
     client: AsyncClient,
@@ -356,6 +389,7 @@ async def login(
         }
 
     return _login
+
 
 @pytest.fixture
 async def login_user(
@@ -405,14 +439,16 @@ async def login_user(
 
     return _login
 
+
 @pytest.fixture
 async def admin_token(
-        login_user: LoginResult,
+    login_user: LoginResult,
 ):
     auth = await login_user(
         permissions=ADMIN_PERMISSIONS,
     )
     return auth.auth_header
+
 
 @pytest.fixture
 async def login_simple(
@@ -432,13 +468,12 @@ async def login_simple(
 
     return response.json()
 
+
 async def create_permissions(
     *codes: PermissionCode,
 ) -> list[models.Permission]:
-    return [
-        await PermissionFactory.create_async(code=code.value)
-        for code in codes
-    ]
+    return [await PermissionFactory.create_async(code=code.value) for code in codes]
+
 
 async def create_role(
     *codes: PermissionCode,
@@ -450,6 +485,7 @@ async def create_role(
         permissions=permissions,
         **kwargs,
     )
+
 
 async def create_user(
     *roles: models.Role,

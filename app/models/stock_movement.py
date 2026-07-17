@@ -5,7 +5,7 @@ import sqlalchemy as sa
 from advanced_alchemy.base import UUIDv7AuditBase
 from sqlalchemy import orm
 
-from app.enums.stock_movement_type import StockMovementOperation
+from app.enums.stock_movement_operation import StockMovementOperation
 from app.models import Warehouse
 from app.models.product import Product
 from app.models.user import User
