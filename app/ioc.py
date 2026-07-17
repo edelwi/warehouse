@@ -16,8 +16,10 @@ from app.services import (
 )
 from app.services.clock import Clock
 from app.services.password_policy import PasswordPolicy
+from app.services.product import ProductsService
 from app.services.refresh_token import RefreshTokensService
 from app.services.storage.models import LocalStorageService
+from app.services.warehouse import WarehousesService
 from app.settings import settings, PasswordPolicySettings
 
 
@@ -111,4 +113,20 @@ class Dependencies(Group):
             "media_root": settings.media_root,
             "media_url": settings.media_url,
         },
+    )
+    warehouses_service = providers.Factory(
+        scope=Scope.REQUEST,
+        creator=WarehousesService,
+        kwargs={
+            "session": session,
+            "auto_commit": True,
+        }
+    )
+    products_service = providers.Factory(
+        scope=Scope.REQUEST,
+        creator=ProductsService,
+        kwargs={
+            "session": session,
+            "auto_commit": True,
+        }
     )

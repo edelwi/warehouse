@@ -2,12 +2,14 @@ import typing
 from uuid import UUID
 
 import fastapi
-from advanced_alchemy.filters import LimitOffset
+from advanced_alchemy.filters import LimitOffset, OrderBy
 from fastapi import Query, Depends, Body, Path
 from modern_di_fastapi import FromDI
 
 from app.auth.permissions import RequirePermission, RequireAllPermissions
 from app.enums.permission_code import PermissionCode
+from app.enums.sort_direction import SortDirection
+from app.enums.warehouse_sort import WarehouseSort
 from app.models import warehouse
 from fastapi import status
 
@@ -61,7 +63,7 @@ async def get(
     warehouse_service: WarehousesService = FromDI(WarehousesService),
     warehouse_id: UUID = Path(...),
 ) -> Warehouse:
-    instance = await warehouse_service.require(warehouse_id)
+    instance = await warehouse_service.require(warehouse_id=warehouse_id)
     return Warehouse.model_validate(instance)
 
 
@@ -102,7 +104,7 @@ async def delete_warehouse(
     warehouse_id: UUID = Path(...),
     warehouse_service: WarehousesService = FromDI(WarehousesService),
 ) -> Warehouse:
-    deleted = await warehouse_service.delete(item_id=warehouse_id)
+    deleted = await warehouse_service.delete_warehouse(warehouse_id=warehouse_id)
     return Warehouse.model_validate(deleted)
 
 
@@ -120,12 +122,20 @@ async def delete_warehouse(
 )
 async def list_warehouses(
     warehouse_service: WarehousesService = FromDI(WarehousesService),
+    sort: WarehouseSort = Query(WarehouseSort.NAME),
+    direction: SortDirection = Query(SortDirection.ASC),
     limit: int = Query(20, ge=1, le=100),
     offset: int = Query(0, ge=0),
 ) -> PaginatedWarehouse:
     try:
         wh, total = await warehouse_service.list_and_count(
             LimitOffset(limit=limit, offset=offset),
+            order_by=[
+                (
+                    sort.value,
+                    direction is SortDirection.DESC,
+                ),
+            ],
         )
     except Exception as e:
         # import traceback

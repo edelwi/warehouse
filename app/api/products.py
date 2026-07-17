@@ -2,35 +2,21 @@ import typing
 from uuid import UUID
 
 import fastapi
-from advanced_alchemy.filters import LimitOffset, OrderBy
-from advanced_alchemy.repository import OrderingPair
-from advanced_alchemy.utils.sync_tools import await_
 from fastapi import Query, Depends, Body, Path
+from fastapi import status
 from modern_di_fastapi import FromDI
-from sqlalchemy import orm
 
-from app.auth.permissions import RequirePermission, RequireAllPermissions
+from app.auth.permissions import RequirePermission
 from app.enums.permission_code import PermissionCode
 from app.enums.product_sort import ProductSort
 from app.enums.sort_direction import SortDirection
-from app.models import warehouse
-from fastapi import status
-
 from app.schemas.product import (
     PaginatedProduct,
-    Products,
     Product,
     ProductCreate,
     ProductUpdate,
 )
 from app.services.product import ProductsService
-from app.services.warehouse import WarehousesService
-from app.schemas.warehouse import (
-    WarehouseUpdate,
-    PaginatedWarehouse,
-    Warehouse,
-    WarehouseCreate,
-)
 
 ROUTER: typing.Final = fastapi.APIRouter(
     prefix="/products",
@@ -51,17 +37,17 @@ ROUTER: typing.Final = fastapi.APIRouter(
     ],
 )
 async def list_products(
-    product_service: ProductsService,
+    products_service: ProductsService = FromDI(ProductsService),
     sort: ProductSort = Query(ProductSort.NAME),
     direction: SortDirection = Query(SortDirection.ASC),
     limit: int = Query(20, ge=1, le=100),
     offset: int = Query(0, ge=0),
 ) -> PaginatedProduct:
-    prod, total = await product_service.list_products(
+    prod, total = await products_service.list_products(
         order_by=[
-            OrderBy(
-                field_name=sort.value,
-                desc=direction is SortDirection.DESC,
+            (
+                sort.value,
+                direction is SortDirection.DESC,
             ),
         ],
         limit=limit,
@@ -88,10 +74,10 @@ async def list_products(
     ],
 )
 async def create_product(
-    product_service: ProductsService,
     data: ProductCreate,
+    products_service: ProductsService = FromDI(ProductsService),
 ) -> Product:
-    instance = await product_service.create_product(data=data)
+    instance = await products_service.create_product(data=data)
     return Product.model_validate(instance)
 
 
@@ -108,10 +94,10 @@ async def create_product(
     ],
 )
 async def get_product_by_sku(
-    product_service: ProductsService,
+    products_service: ProductsService = FromDI(ProductsService),
     sku: str = Path(..., min_length=1),
 ):
-    instance = await product_service.require_by_sku(sku=sku)
+    instance = await products_service.require_by_sku(sku=sku)
     return Product.model_validate(instance)
 
 
@@ -128,10 +114,10 @@ async def get_product_by_sku(
     ],
 )
 async def get_product_by_barcode(
-    product_service: ProductsService,
+    products_service: ProductsService = FromDI(ProductsService),
     barcode: str = Path(..., min_length=5),
 ):
-    instance = await product_service.require_by_barcode(barcode=barcode)
+    instance = await products_service.require_by_barcode(barcode=barcode)
     return Product.model_validate(instance)
 
 
@@ -148,10 +134,10 @@ async def get_product_by_barcode(
     ],
 )
 async def get_product(
-    product_service: ProductsService,
+    products_service: ProductsService = FromDI(ProductsService),
     product_id: UUID = Path(...),
 ):
-    instance = await product_service.require(product_id=product_id)
+    instance = await products_service.require(product_id=product_id)
     return Product.model_validate(instance)
 
 
@@ -168,11 +154,11 @@ async def get_product(
     ],
 )
 async def update_product(
-    product_service: ProductsService,
+    products_service: ProductsService = FromDI(ProductsService),
     data: ProductUpdate = Body(...),
     product_id: UUID = Path(...),
 ) -> Product:
-    updated = await product_service.update_product(product_id=product_id, data=data)
+    updated = await products_service.update_product(product_id=product_id, data=data)
     return Product.model_validate(updated)
 
 
@@ -189,10 +175,10 @@ async def update_product(
     ],
 )
 async def delete_product(
-    product_service: ProductsService,
+    products_service: ProductsService = FromDI(ProductsService),
     product_id: UUID = Path(...),
 ) -> Product:
-    deleted = await product_service.delete_product(
+    deleted = await products_service.delete_product(
         product_id=product_id
     )
     return Product.model_validate(deleted)

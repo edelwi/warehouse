@@ -11,7 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app import ioc, models
 from app.application import build_app
-from app.enums.permission_code import PermissionCode
+from app.enums.permission_code import PermissionCode, ADMIN_PERMISSIONS
 from app.resources.db import create_sa_engine
 from app.services import (
     UsersService,
@@ -24,6 +24,8 @@ from app.services import (
     TokenHasher,
     PasswordPolicy, AuthService,
 )
+from app.services.product import ProductsService
+from app.services.warehouse import WarehousesService
 from app.settings import settings, PasswordPolicySettings
 from tests.factories.permission import PermissionFactory
 from tests.factories.role import RoleFactory
@@ -207,6 +209,26 @@ def refresh_tokens_service(
     )
 
 @pytest.fixture
+def warehouses_service(
+    db_session: AsyncSession,
+) -> WarehousesService:
+    return WarehousesService(
+        session=db_session,
+        auto_commit=True,
+    )
+
+
+@pytest.fixture
+def products_service(
+    db_session: AsyncSession,
+) -> ProductsService:
+    return ProductsService(
+        session=db_session,
+        auto_commit=True,
+    )
+
+
+@pytest.fixture
 def auth_service(
         users_service: UsersService,
         refresh_tokens_service: RefreshTokensService,
@@ -382,6 +404,15 @@ async def login_user(
         )
 
     return _login
+
+@pytest.fixture
+async def admin_token(
+        login_user: LoginResult,
+):
+    auth = await login_user(
+        permissions=ADMIN_PERMISSIONS,
+    )
+    return auth.auth_header
 
 @pytest.fixture
 async def login_simple(

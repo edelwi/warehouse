@@ -42,7 +42,8 @@ class EntityNotFound(NotFoundError):
         message = ", ".join(criteria) if criteria else "unknown criteria"
         super().__init__(f"{self.entity_name} not found: {message}")
 
-class ProductNotFound(NotFoundError):
+
+class ProductNotFound(EntityNotFound):
     entity_name = "Product"
 
 class WarehouseNotFound(EntityNotFound):

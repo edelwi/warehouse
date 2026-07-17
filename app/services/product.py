@@ -24,32 +24,34 @@ class ProductsService(SQLAlchemyAsyncRepositoryService[models.Product]):
     async def require(
             self,
             product_id: UUID,
+            *,
+            load: Sequence[ORMOption] | None = None,
     ) -> models.Product:
-        product = await self.get(product_id)
-
-        return product
+        return await self.repository.require(
+            id=product_id,
+            load=load,
+        )
 
     async def list_products(
             self,
-            filters: FilterTypes | None = None,
-            *,
+            *filters: FilterTypes,
             load: Sequence[ORMOption] | None = None,
             execution_options: dict[str, Any] | None = None,
             order_by: Sequence[OrderingPair] | OrderingPair | None = None,
             error_messages: ErrorMessages | None = Empty,
-            limit: int | None = None,
-            offset: int | None = None,
+            limit: int = 20,
+            offset: int = 0,
     ) -> tuple[Sequence[models.Product], int]:
         return await self.list_and_count(
-            filters,
+            *filters,
+            LimitOffset(
+                limit=limit,
+                offset=offset,
+            ),
             load=load,
             execution_options=execution_options,
             order_by=order_by,
             error_messages=error_messages,
-            limit_offset=LimitOffset(
-                limit=limit,
-                offset=offset,
-            ),
         )
 
     async def require_by_sku(

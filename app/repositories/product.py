@@ -1,4 +1,5 @@
 from typing import Sequence
+from uuid import UUID
 
 from advanced_alchemy.repository import SQLAlchemyAsyncRepository
 from sqlalchemy.orm.interfaces import ORMOption
@@ -9,6 +10,23 @@ from app.exceptions.common import ProductNotFound
 
 class ProductRepository(SQLAlchemyAsyncRepository[models.Product]):
     model_type = models.Product
+
+    async def require(
+        self,
+        id: UUID,
+        *,
+        load: Sequence[ORMOption] | None = None,
+    ) -> models.Product:
+        product = await self.get_one_or_none(
+            models.Product.id == id,
+            load=load,
+        )
+        if product is None:
+            raise ProductNotFound(
+                id=id,
+            )
+        return product
+
 
     async def require_by_sku(
         self,
