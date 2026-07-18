@@ -8,7 +8,7 @@ from app.schemas import Base, Collection
 from pydantic import ConfigDict, Field
 
 from app.schemas.product import Product
-from app.schemas.user import User
+from app.schemas.user import User, UserBrief
 from app.schemas.warehouse import Warehouse
 from typing import Annotated
 
@@ -54,7 +54,7 @@ class StockMovements(Collection[StockMovement]):
 class StockMovementWithDetails(StockMovement):
     warehouse: Warehouse
     product: Product
-    created_by_user: User
+    created_by_user: UserBrief
 
 
 class PaginatedStockMovement(Base):

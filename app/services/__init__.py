@@ -16,10 +16,10 @@ from .auth import AuthService
 
 DECIMAL_ZERO = Decimal("0")
 
-@asynccontextmanager
-async def transactional(session):
-    if session.in_transaction():
-        yield
-    else:
-        async with session.begin():
-            yield
+# @asynccontextmanager
+# async def transactional(session):
+#     if session.in_transaction():
+#         yield
+#     else:
+#         async with session.begin():
+#             yield

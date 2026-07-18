@@ -14,7 +14,7 @@ from app.enums.log_entity import LogEntity
 from app.models import Product
 from app.repositories.product import ProductRepository
 from app.schemas import product, log
-from app.services import LogsService, transactional
+from app.services import LogsService
 
 if TYPE_CHECKING:
     pass
@@ -88,7 +88,7 @@ class ProductsService(SQLAlchemyAsyncRepositoryService[models.Product]):
         data: product.ProductCreate,
         created_by: UUID,
     ) -> models.Product:
-        async with transactional(self.session):
+        try:
             product = await self.create(
                 data.model_dump(),
             )
@@ -109,7 +109,11 @@ class ProductsService(SQLAlchemyAsyncRepositoryService[models.Product]):
                     },
                 ),
             )
-        return product
+            await self.session.commit()
+            return product
+        except Exception as e:
+            await self.session.rollback()
+            raise
 
     async def update_product(
         self,
@@ -117,7 +121,7 @@ class ProductsService(SQLAlchemyAsyncRepositoryService[models.Product]):
         data: product.ProductUpdate,
         created_by: UUID,
     ) -> models.Product:
-        async with transactional(self.session):
+        try:
             product = await self.update(
                 data.model_dump(exclude_unset=True),
                 item_id=product_id,
@@ -142,14 +146,19 @@ class ProductsService(SQLAlchemyAsyncRepositoryService[models.Product]):
                     },
                 ),
             )
-        return product
+            await self.session.commit()
+            return product
+        except Exception:
+            await self.session.rollback()
+            raise
+
 
     async def delete_product(
             self,
             product_id: UUID,
             created_by: UUID,
     ) -> models.Product:
-        async with transactional(self.session):
+        try:
             product = await self.require(product_id)
             old_values = {
                 "is_active": product.is_active,
@@ -176,4 +185,9 @@ class ProductsService(SQLAlchemyAsyncRepositoryService[models.Product]):
                     },
                 ),
             )
-        return updated
+
+            await self.session.commit()
+            return updated
+        except Exception:
+            await self.session.rollback()
+            raise

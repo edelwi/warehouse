@@ -3,7 +3,9 @@ from uuid import UUID
 
 import fastapi
 from modern_di_fastapi import FromDI
+from sqlalchemy import orm
 
+from app import models
 from app.auth.current_user import CurrentUser
 from app.auth.dependencies import get_current_user
 from app.auth.permissions import RequirePermission
@@ -35,7 +37,7 @@ async def get_stock_movement(
     movement_id: UUID = Path(...),
     stock_movements_service: StockMovementsService = FromDI(StockMovementsService),
 ) -> StockMovementWithDetails:
-    movement = await stock_movements_service.require(
+    movement = await stock_movements_service.require_with_details(
         id=movement_id,
     )
     return StockMovementWithDetails.model_validate(movement)
@@ -60,7 +62,7 @@ async def list_product_movements(
     offset: int = Query(0, ge=0),
     stock_movements_service: StockMovementsService = FromDI(StockMovementsService),
 ) -> PaginatedStockMovement:
-    items, total = await stock_movements_service.list_for_product(
+    items, total = await stock_movements_service.list_for_product_with_details(
         product_id=product_id,
         warehouse_id=warehouse_id,
         limit=limit,
@@ -96,7 +98,7 @@ async def list_warehouse_movements(
     offset: int = Query(0, ge=0),
     stock_movements_service: StockMovementsService = FromDI(StockMovementsService),
 ) -> PaginatedStockMovement:
-    items, total = await stock_movements_service.list_for_warehouse(
+    items, total = await stock_movements_service.list_for_warehouse_with_details(
         warehouse_id=warehouse_id,
         limit=limit,
         offset=offset,
@@ -134,8 +136,6 @@ async def receipt(
         record=data,
         created_by=current_user.id,
     )
-
-
     return StockMovement.model_validate(movement)
 
 

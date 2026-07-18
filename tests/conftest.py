@@ -227,7 +227,7 @@ def warehouses_service(
 ) -> WarehousesService:
     return WarehousesService(
         session=db_session,
-        auto_commit=False,
+        auto_commit=True,
         logs_service=logs_service,
     )
 

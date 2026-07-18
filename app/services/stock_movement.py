@@ -2,7 +2,9 @@ from decimal import Decimal
 from typing import Sequence
 from uuid import UUID
 
+from advanced_alchemy.base import ModelProtocol
 from advanced_alchemy.service import SQLAlchemyAsyncRepositoryService
+from sqlalchemy import orm
 from sqlalchemy.orm.interfaces import ORMOption
 
 from app import models
@@ -13,7 +15,7 @@ from app.exceptions.common import StockMovementNotFound
 from app.repositories.stock_movement import StockMovementRepository
 from app.schemas import stock_movement, log
 from app.schemas.stock_movement import StockMovementCreate
-from app.services import LogsService, transactional
+from app.services import LogsService
 from app.services.inventory import InventoriesService
 from app.services.product import ProductsService
 from app.services.warehouse import WarehousesService
@@ -71,6 +73,29 @@ class StockMovementsService(SQLAlchemyAsyncRepositoryService[models.StockMovemen
             id=id,
             load=load,
         )
+        print(f"!!!!>>> {id=} {movement=}")
+        if movement is None:
+            raise StockMovementNotFound(id=id)
+        return movement
+
+    async def require_with_details(
+            self,
+            id: UUID,
+    ) -> models.StockMovement:
+        _DETAILS_LOAD = [
+            orm.selectinload(models.StockMovement.product),
+            orm.selectinload(models.StockMovement.warehouse),
+            orm.selectinload(
+                models.StockMovement.created_by_user,
+            )
+            # .selectinload(
+            #     models.User.roles,
+            # ),
+        ]
+        movement = await self.repository.get_one_or_none(
+            id=id,
+            load=_DETAILS_LOAD,
+        )
         if movement is None:
             raise StockMovementNotFound(id=id)
         return movement
@@ -81,7 +106,7 @@ class StockMovementsService(SQLAlchemyAsyncRepositoryService[models.StockMovemen
             record: StockMovementCreate,
             created_by: UUID,
     ) -> models.StockMovement:
-        async with transactional(self.session):
+        try:
             movement = await self._execute_movement(
                 operation=StockMovementOperation.RECEIPT,
                 record=record,
@@ -108,7 +133,12 @@ class StockMovementsService(SQLAlchemyAsyncRepositoryService[models.StockMovemen
                     },
                 ),
             )
-        return movement
+            await self.session.commit()
+            return movement
+        except Exception:
+            await self.session.rollback()
+            raise
+
 
     async def issue(
             self,
@@ -116,7 +146,7 @@ class StockMovementsService(SQLAlchemyAsyncRepositoryService[models.StockMovemen
             record: StockMovementCreate,
             created_by: UUID,
     ) -> models.StockMovement:
-        async with transactional(self.session):
+        try:
             movement = await self._execute_movement(
                 operation=StockMovementOperation.ISSUE,
                 record=record,
@@ -143,7 +173,11 @@ class StockMovementsService(SQLAlchemyAsyncRepositoryService[models.StockMovemen
                     },
                 ),
             )
-        return movement
+            await self.session.commit()
+            return movement
+        except Exception:
+            await self.session.rollback()
+            raise
 
     async def list_for_product(
         self,
@@ -162,6 +196,33 @@ class StockMovementsService(SQLAlchemyAsyncRepositoryService[models.StockMovemen
             offset=offset,
         )
 
+    async def list_for_product_with_details(
+        self,
+        product_id: UUID,
+        warehouse_id: UUID | None = None,
+        *,
+        limit: int | None = None,
+        offset: int | None = None,
+    ) -> tuple[list[models.StockMovement], int]:
+        _DETAILS_LOAD = [
+            orm.selectinload(
+                models.StockMovement.product,
+            ),
+            orm.selectinload(
+                models.StockMovement.warehouse,
+            ),
+            orm.selectinload(
+                models.StockMovement.created_by_user,
+            )
+        ]
+        return await self.repository.list_for_product(
+            warehouse_id=warehouse_id,
+            product_id=product_id,
+            load=_DETAILS_LOAD,
+            limit=limit,
+            offset=offset,
+        )
+
     async def list_for_warehouse(
         self,
         warehouse_id: UUID,
@@ -172,6 +233,29 @@ class StockMovementsService(SQLAlchemyAsyncRepositoryService[models.StockMovemen
     ) -> tuple[list[models.StockMovement], int]:
         return await self.repository.list_for_warehouse(
             warehouse_id=warehouse_id, load=load, limit=limit, offset=offset
+        )
+
+    async def list_for_warehouse_with_details(
+        self,
+        warehouse_id: UUID,
+        *,
+        load: Sequence[ORMOption] | None = None,
+        limit: int | None = None,
+        offset: int | None = None,
+    ) -> tuple[list[models.StockMovement], int]:
+        _DETAILS_LOAD = [
+            orm.selectinload(
+                models.StockMovement.product,
+            ),
+            orm.selectinload(
+                models.StockMovement.warehouse,
+            ),
+            orm.selectinload(
+                models.StockMovement.created_by_user,
+            )
+        ]
+        return await self.repository.list_for_warehouse(
+            warehouse_id=warehouse_id, load=_DETAILS_LOAD, limit=limit, offset=offset
         )
 
     async def list_movements(
@@ -192,7 +276,7 @@ class StockMovementsService(SQLAlchemyAsyncRepositoryService[models.StockMovemen
             operation: StockMovementOperation,
             record: StockMovementCreate,
             created_by: UUID,
-    ) -> models.StockMovement:
+    ) -> ModelProtocol:
         await self.warehouses_service.require(record.warehouse_id)
 
         await self.products_service.require(record.product_id)
@@ -224,5 +308,4 @@ class StockMovementsService(SQLAlchemyAsyncRepositoryService[models.StockMovemen
             created_by=created_by,
             comment=record.comment,
         )
-
         return await self.create(movement)

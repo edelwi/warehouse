@@ -1,6 +1,7 @@
 from typing import Sequence
 from uuid import UUID
 
+from advanced_alchemy.filters import LimitOffset
 from advanced_alchemy.repository import SQLAlchemyAsyncRepository
 from sqlalchemy import orm
 from sqlalchemy.orm.interfaces import ORMOption
@@ -21,10 +22,12 @@ class StockMovementRepository(SQLAlchemyAsyncRepository[models.StockMovement]):
     ) -> tuple[list[models.StockMovement], int]:
         return await self.list_and_count(
             models.StockMovement.warehouse_id == warehouse_id,
+            LimitOffset(
+                limit=limit,
+                offset=offset,
+            ),
             load=load,
             order_by=(models.StockMovement.created_at.desc()),
-            limit=limit,
-            offset=offset,
         )
 
     async def list_for_product(
@@ -47,9 +50,11 @@ class StockMovementRepository(SQLAlchemyAsyncRepository[models.StockMovement]):
 
         return await self.list_and_count(
             *filters,
+            LimitOffset(
+                limit=limit,
+                offset=offset,
+            ),
             load=load,
-            limit=limit,
-            offset=offset,
             order_by=[models.StockMovement.created_at.desc()],
         )
 
@@ -64,6 +69,10 @@ class StockMovementRepository(SQLAlchemyAsyncRepository[models.StockMovement]):
         return await self.list_and_count(
             models.StockMovement.product_id == product_id,
             models.StockMovement.warehouse_id == warehouse_id,
+            LimitOffset(
+                limit=limit,
+                offset=offset,
+            ),
             load=[
                 orm.selectinload(
                     models.StockMovement.product,
@@ -73,6 +82,4 @@ class StockMovementRepository(SQLAlchemyAsyncRepository[models.StockMovement]):
                 ),
                 orm.selectinload(models.StockMovement.created_by_user),
             ],
-            limit=limit,
-            offset=offset,
         )

@@ -15,7 +15,7 @@ from app.enums.log_entity import LogEntity
 from app.exceptions.common import WarehouseInactive
 from app.repositories.warehouse import WarehouseRepository
 from app.schemas import warehouse, log
-from app.services import transactional, LogsService
+from app.services import LogsService
 
 if TYPE_CHECKING:
     pass
@@ -77,7 +77,7 @@ class WarehousesService(SQLAlchemyAsyncRepositoryService[models.Warehouse]):
         data: warehouse.WarehouseCreate,
         created_by: UUID,
     ) -> models.Warehouse:
-        async with transactional(self.session):
+        try:
             wh = await self.create(
                 data.model_dump(),
             )
@@ -96,8 +96,11 @@ class WarehousesService(SQLAlchemyAsyncRepositoryService[models.Warehouse]):
                     },
                 ),
             )
-
-        return wh
+            await self.session.commit()
+            return wh
+        except Exception:
+            await self.session.rollback()
+            raise
 
     async def update_warehouse(
         self,
@@ -105,7 +108,7 @@ class WarehousesService(SQLAlchemyAsyncRepositoryService[models.Warehouse]):
         data: warehouse.WarehouseUpdate,
         created_by: UUID,
     ) -> models.Warehouse:
-        async with transactional(self.session):
+        try:
             wh = await self.update(
                 data.model_dump(exclude_unset=True),
                 item_id=warehouse_id,
@@ -130,14 +133,18 @@ class WarehousesService(SQLAlchemyAsyncRepositoryService[models.Warehouse]):
                     },
                 ),
             )
-        return wh
+            await self.session.commit()
+            return wh
+        except Exception:
+            await self.session.rollback()
+            raise
 
     async def delete_warehouse(
         self,
         warehouse_id: UUID,
             created_by: UUID,
     ) -> models.Warehouse:
-        async with transactional(self.session):
+        try:
             wh = await self.require(warehouse_id)
             old_values = {
                 "is_active": wh.is_active,
@@ -164,7 +171,11 @@ class WarehousesService(SQLAlchemyAsyncRepositoryService[models.Warehouse]):
                     },
                 ),
             )
-        return updated
+            await self.session.commit()
+            return updated
+        except Exception:
+            await self.session.rollback()
+            raise
 
     # async def list_warehouses(
     #     self,
