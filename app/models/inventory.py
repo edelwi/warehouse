@@ -3,6 +3,7 @@ from uuid import UUID
 
 import sqlalchemy as sa
 from advanced_alchemy.base import UUIDv7AuditBase
+from pydantic import computed_field
 from sqlalchemy import orm
 
 from app.models import Warehouse
@@ -66,3 +67,8 @@ class Inventory(UUIDv7AuditBase):
         nullable=False,
         server_default="0",
     )
+
+    @computed_field
+    @property
+    def available(self) -> Decimal:
+        return self.quantity - self.reserved

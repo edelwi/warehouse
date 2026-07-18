@@ -15,5 +15,5 @@ class ProductFactory(SQLAlchemyFactory[models.Product]):
     barcode = Use(lambda: f"{uuid4().hex}")
     name = Use(lambda: f"Name {uuid4().hex}")
     description = Use(lambda: f"Description {uuid4().hex}")
-    unit = random.choice([x.value for x in ProductUnit])
+    unit =  Use(lambda: random.choice(list(ProductUnit)))
     is_active = True

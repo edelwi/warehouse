@@ -37,6 +37,8 @@ class PermissionCode(StrEnum):
     STOCK_MOVEMENTS_ISSUE = "stock-movements:issue"
     STOCK_MOVEMENTS_RECEIPT = "stock-movements:receipt"
 
+    INVENTORIES_READ = "inventories:read"
+
 USER_READ_PERMISSIONS = [
     PermissionCode.USERS_READ,
     PermissionCode.ROLES_READ,

@@ -8,9 +8,12 @@ from pydantic import ConfigDict
 
 from typing import TYPE_CHECKING
 
-if TYPE_CHECKING:
-    from app.schemas.warehouse import Warehouse
-    from app.schemas.product import Product
+from app.schemas.product import Product
+from app.schemas.warehouse import Warehouse
+
+# if TYPE_CHECKING:
+    # from app.schemas.warehouse import Warehouse
+    # from app.schemas.product import Product
 
 
 class InventoryBase(Base):
@@ -28,6 +31,7 @@ class InventoryCreate(InventoryBase):
 
 class Inventory(InventoryBase):
     id: UUID
+    available: Decimal
 
     created_at: datetime.datetime
     updated_at: datetime.datetime | None
@@ -36,8 +40,8 @@ class Inventory(InventoryBase):
 
 
 class InventoryWithDetails(Inventory):
-    warehouse: "Warehouse"
-    product: "Product"
+    warehouse: Warehouse
+    product: Product
 
 class InventoryWithAvailability(InventoryWithDetails):
     available: Decimal
@@ -77,5 +81,12 @@ class PaginatedInventory(Base):
     limit: int
     offset: int
 
+
+class InventorySummary(Base):
+    products: int
+    quantity: Decimal
+    reserved: Decimal
+    available: Decimal
+    model_config = ConfigDict(from_attributes=True)
 
 InventoryWithDetails.model_rebuild()

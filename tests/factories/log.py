@@ -14,8 +14,10 @@ class LogFactory(SQLAlchemyFactory[models.Log]):
     __model__ = models.Log
 
     description = Use(lambda: f"Description {uuid4().hex}")
-    action = random.choice([x.value for x in LogAction])
-    entity = random.choice([x.value for x in LogEntity])
+    action =  Use(lambda: random.choice(list(LogAction)))
+    # action = random.choice([x.value for x in LogAction])
+    entity = Use(lambda: random.choice(list(LogEntity)))
+    # entity = random.choice([x.value for x in LogEntity])
     entity_id = uuid4()
     details = Use(dict)
     # user = SubFactory(UserFactory)

@@ -11,17 +11,38 @@ from app.exceptions.common import InventoryNotFound
 class InventoryRepository(SQLAlchemyAsyncRepository[models.Inventory]):
     model_type = models.Inventory
 
-    async def require_by_product(
+    async def require_by_id(
         self,
-        warehouse_id: UUID,
-        product_id: UUID,
+        inventory_id: UUID,
         *,
         load: Sequence[ORMOption] | None = None,
     ) -> models.Inventory:
+        inventory = await self.get_one_or_none(
+            models.Inventory.id == inventory_id,
+            load=load,
+        )
+        if inventory is None:
+            raise InventoryNotFound(
+                inventory_id=id,
+            )
+
+        return inventory
+
+    async def require_by_product(
+        self,
+        product_id: UUID,
+        warehouse_id: UUID | None = None,
+        *,
+        load: Sequence[ORMOption] | None = None,
+    ) -> models.Inventory:
+        filters = [
+            models.Inventory.product_id == product_id,
+        ]
+        if warehouse_id is not None:
+            filters.append(models.Inventory.warehouse_id == warehouse_id)
 
         inventory = await self.get_one_or_none(
-            models.Inventory.warehouse_id == warehouse_id,
-            models.Inventory.product_id == product_id,
+            *filters,
             load=load,
         )
         if inventory is None:

@@ -9,7 +9,7 @@ from opentelemetry.instrumentation.asyncpg import AsyncPGInstrumentor
 from opentelemetry.instrumentation.sqlalchemy import SQLAlchemyInstrumentor
 
 from app import exceptions, ioc, auth
-from app.api import roles, users, logs, permissions, auth, warehouses, products, stock_movements
+from app.api import roles, users, logs, permissions, auth, warehouses, products, stock_movements, inventories
 from app.exceptions.base import ApplicationError
 from app.settings import settings
 from fastapi.staticfiles import StaticFiles
@@ -28,6 +28,7 @@ def include_routers(app: fastapi.FastAPI) -> None:
     app.include_router(warehouses.ROUTER, prefix="/api")
     app.include_router(products.ROUTER, prefix="/api")
     app.include_router(stock_movements.ROUTER, prefix="/api")
+    app.include_router(inventories.ROUTER, prefix="/api")
 
 
 def build_app() -> fastapi.FastAPI:
