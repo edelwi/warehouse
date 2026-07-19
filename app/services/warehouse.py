@@ -142,7 +142,7 @@ class WarehousesService(SQLAlchemyAsyncRepositoryService[models.Warehouse]):
     async def delete_warehouse(
         self,
         warehouse_id: UUID,
-            created_by: UUID,
+        created_by: UUID,
     ) -> models.Warehouse:
         try:
             wh = await self.require(warehouse_id)

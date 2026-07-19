@@ -15,3 +15,4 @@ from .warehouse import Warehouse
 from .inventory import Inventory
 from .product import Product
 from .stock_movement import StockMovement
+from .file import File

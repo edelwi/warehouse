@@ -17,3 +17,4 @@ pytest.xml
 .hypothesis
 .python-version
 .venv
+/media/

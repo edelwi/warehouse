@@ -18,9 +18,7 @@ Things the recipe names don't make obvious:
 
 Running a single test (inside container or with DB available):
 
-```bash
-uv run pytest tests/test_decks.py::test_get_decks -x
-```
+
 
 CI (`.github/workflows/main.yml`) runs `ruff format --check`, `ruff check --no-fix`, `ty check`, then `alembic upgrade head` and `pytest` against a Postgres service. Match this locally before pushing.
 

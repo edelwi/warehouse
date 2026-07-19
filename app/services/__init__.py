@@ -1,4 +1,5 @@
 from contextlib import asynccontextmanager
+from dataclasses import dataclass
 from decimal import Decimal
 
 from .permission import PermissionsService
@@ -23,3 +24,9 @@ DECIMAL_ZERO = Decimal("0")
 #     else:
 #         async with session.begin():
 #             yield
+
+@dataclass(slots=True)
+class StoredObject:
+    object_path: str
+    size: int
+    sha256: str

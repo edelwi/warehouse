@@ -5,6 +5,7 @@ from uuid6 import uuid7
 from app import models
 from app.exceptions.common import WarehouseNotFound
 from app.schemas import warehouse
+from tests.factories.user import UserFactory
 from tests.factories.warehouse import WarehouseFactory
 
 
@@ -46,13 +47,16 @@ async def test_require_by_code_not_found(
 async def test_create_warehouse(
     warehouses_service,
 ):
+    wh_user = await UserFactory.create_async()
     data = warehouse.WarehouseCreate(
         code="MAIN",
         name="Main warehouse",
         description="Main warehouse description",
     )
 
-    created = await warehouses_service.create_warehouse(data)
+    created = await warehouses_service.create_warehouse(
+        data=data, created_by=wh_user.id
+    )
 
     assert created.id is not None
     assert created.code == "MAIN"
@@ -64,6 +68,7 @@ async def test_create_warehouse(
 async def test_update_warehouse(
     warehouses_service,
 ):
+    wh_user = await UserFactory.create_async()
     instance = await WarehouseFactory.create_async()
 
     updated = await warehouses_service.update_warehouse(
@@ -72,7 +77,7 @@ async def test_update_warehouse(
             name="Updated",
             description="Updated description",
         ),
-        created_by=uuid7(),
+        created_by=wh_user.id,
     )
 
     assert updated.id == instance.id
@@ -86,11 +91,12 @@ async def test_update_warehouse(
 async def test_delete_warehouse(
     warehouses_service,
 ):
+    wh_user = await UserFactory.create_async()
     instance = await WarehouseFactory.create_async()
 
     deleted = await warehouses_service.delete_warehouse(
         warehouse_id=instance.id,
-        created_by=uuid7(),
+        created_by=wh_user.id,
     )
 
     assert deleted.is_active is False
@@ -143,4 +149,3 @@ async def test_list_warehouses_order_by_code(
     codes = [x.code for x in items]
 
     assert codes == sorted(codes)
-

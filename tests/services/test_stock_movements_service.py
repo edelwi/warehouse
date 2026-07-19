@@ -27,7 +27,7 @@ async def test_receipt_creates_inventory(
         created_by=user.id,
     )
 
-    inventory = await stock_movements_service.inventories_service.require(
+    inventory = await stock_movements_service.inventories_service.require_by_product_with_details(
         warehouse_id=warehouse.id,
         product_id=product.id,
     )
@@ -62,7 +62,7 @@ async def test_receipt_increases_inventory(
         created_by=user.id,
     )
 
-    inventory = await stock_movements_service.inventories_service.require(
+    inventory = await stock_movements_service.inventories_service.require_by_product_with_details(
         warehouse_id=warehouse.id,
         product_id=product.id,
     )
@@ -95,7 +95,7 @@ async def test_issue_decreases_inventory(
         created_by=user.id,
     )
 
-    inventory = await stock_movements_service.inventories_service.require(
+    inventory = await stock_movements_service.inventories_service.require_by_product_with_details(
         warehouse_id=warehouse.id,
         product_id=product.id,
     )
@@ -127,6 +127,9 @@ async def test_issue_respects_reserved_quantity(
     product = await ProductFactory.create_async()
     user = await UserFactory.create_async()
 
+    warehouse_id = warehouse.id
+    product_id = product.id
+
     inventory = await InventoryFactory.create_async(
         warehouse=warehouse,
         product=product,
@@ -144,9 +147,9 @@ async def test_issue_respects_reserved_quantity(
             created_by=user.id,
         )
 
-    refreshed = await stock_movements_service.inventories_service.require(
-        warehouse_id=warehouse.id,
-        product_id=product.id,
+    refreshed = await stock_movements_service.inventories_service.require_by_product_with_details(
+        warehouse_id=warehouse_id,
+        product_id=product_id,
     )
 
     assert refreshed.quantity == inventory.quantity

@@ -6,6 +6,8 @@ from lite_bootstrap import FastAPIConfig
 from pydantic_settings import SettingsConfigDict
 from sqlalchemy.engine.url import URL, make_url
 
+from app.enums.product_file_kind import ProductFileKind
+
 
 class Settings(pydantic_settings.BaseSettings):
     service_name: str = "Warehouse (protype)"
@@ -46,12 +48,62 @@ class Settings(pydantic_settings.BaseSettings):
 
     media_url: str = "/media"
 
+    max_image_size: int = 10 * 1024 * 1024
+    max_video_size: int = 200 * 1024 * 1024
+    max_document_size: int = 20 * 1024 * 1024
+
+    allowed_image_content_types: tuple[str, ...] = (
+        "image/jpeg",
+        "image/png",
+        "image/webp",
+    )
+
+    allowed_video_content_types: tuple[str, ...] = (
+        "video/mp4",
+        "video/webm",
+        "video/quicktime",
+    )
+
+    allowed_document_content_types: tuple[str, ...] = (
+        "application/pdf",
+    )
+
+    @property
+    def allowed_content_types(self) -> dict[ProductFileKind, frozenset[str]]:
+        return {
+            ProductFileKind.IMAGE: frozenset(self.allowed_image_content_types),
+            ProductFileKind.VIDEO: frozenset(self.allowed_video_content_types),
+            ProductFileKind.DOCUMENT: frozenset(self.allowed_document_content_types),
+        }
+    
+    # @property
+    # def max_file_size(self) -> dict[ProductFileKind, int]:
+    #     return {
+    #         ProductFileKind.IMAGE: self.max_image_size,
+    #         ProductFileKind.VIDEO: self.max_video_size,
+    #         ProductFileKind.DOCUMENT: self.max_document_size,
+    #     }
+
+    def get_max_file_size(
+            self,
+            kind: ProductFileKind,
+    ) -> int:
+        match kind:
+            case ProductFileKind.IMAGE:
+                return self.max_image_size
+            case ProductFileKind.VIDEO:
+                return self.max_video_size
+            case ProductFileKind.DOCUMENT:
+                return self.max_document_size
+
     model_config = SettingsConfigDict(
         env_file=(
             ".env",
             ".env.seed",
         ),
     )
+
+
 
     @property
     def db_dsn_parsed(self) -> URL:

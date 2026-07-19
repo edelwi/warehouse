@@ -1,6 +1,7 @@
 import typing
 from dataclasses import dataclass
 from datetime import datetime, UTC, timedelta
+from pathlib import Path
 
 import modern_di_fastapi
 import pytest
@@ -25,9 +26,11 @@ from app.services import (
     PasswordPolicy,
     AuthService, LogsService,
 )
+from app.services.file import FilesService
 from app.services.inventory import InventoriesService
 from app.services.product import ProductsService
 from app.services.stock_movement import StockMovementsService
+from app.services.storage.local import LocalStorageService
 from app.services.warehouse import WarehousesService
 from app.settings import settings, PasswordPolicySettings
 from tests.factories.permission import PermissionFactory
@@ -137,6 +140,31 @@ def users_service(
         password_policy=PasswordPolicy(settings=PasswordPolicySettings()),
     )
 
+@pytest.fixture
+def storage_service(
+    db_session: AsyncSession,
+) -> LocalStorageService:
+    return LocalStorageService(
+        media_root=Path("./media"),
+        media_url="/media",
+    )
+
+
+@pytest.fixture
+def files_service(
+    db_session: AsyncSession,
+    storage_service: LocalStorageService,
+    products_service: ProductsService,
+    logs_service: LogsService,
+) -> FilesService:
+    return FilesService(
+        session=db_session,
+        auto_commit=True,
+        storage_service=storage_service,
+        products_service=products_service,
+        logs_service=logs_service,
+    )
+
 
 # @pytest.fixture
 # def users_service(
@@ -194,6 +222,7 @@ def permissions_service(
 @pytest.fixture
 def roles_service(
     db_session: AsyncSession,
+    permissions_service: PermissionsService,
 ) -> RolesService:
     return RolesService(
         session=db_session,
@@ -224,6 +253,7 @@ def refresh_tokens_service(
 @pytest.fixture
 def warehouses_service(
     db_session: AsyncSession,
+    logs_service: LogsService,
 ) -> WarehousesService:
     return WarehousesService(
         session=db_session,
@@ -235,6 +265,7 @@ def warehouses_service(
 @pytest.fixture
 def products_service(
     db_session: AsyncSession,
+    logs_service: LogsService,
 ) -> ProductsService:
     return ProductsService(
         session=db_session,
@@ -259,6 +290,7 @@ def stock_movements_service(
     warehouses_service: WarehousesService,
     inventories_service: InventoriesService,
     products_service: ProductsService,
+    logs_service: LogsService,
 ) -> StockMovementsService:
     return StockMovementsService(
         session=db_session,
@@ -506,3 +538,9 @@ async def create_user(
         roles=list(roles),
         **kwargs,
     )
+
+
+
+@pytest.fixture
+async def just_user():
+    return await UserFactory.create_async()

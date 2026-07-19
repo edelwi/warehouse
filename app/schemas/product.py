@@ -4,8 +4,14 @@ from uuid import UUID
 
 from app.enums.product_unit import ProductUnit
 from app.schemas import Base, Collection
-from pydantic import ConfigDict
+from pydantic import ConfigDict, Field
 
+from app.schemas.file import File
+
+
+# from typing import TYPE_CHECKING
+# if TYPE_CHECKING:
+#     from app.models.file import File
 
 class ProductBase(Base):
     sku: str
@@ -18,8 +24,8 @@ class ProductBase(Base):
 
     internal_comment: str | None = None
 
-    image_path: str | None = None
-    video_path: str | None = None
+    # image_path: str | None = None
+    # video_path: str | None = None
 
     is_active: bool = True
 
@@ -41,15 +47,16 @@ class ProductUpdate(Base):
 
     internal_comment: str | None = None
 
-    image_path: str | None = None
-    video_path: str | None = None
+    # image_path: str | None = None
+    # video_path: str | None = None
+    # files: list[File] | None = Field(default_factory=list)
 
     is_active: bool | None = None
 
 
 class Product(ProductBase):
     id: UUID
-
+    files: list[File] = Field(default_factory=list)
     created_at: datetime.datetime
     updated_at: datetime.datetime | None
 

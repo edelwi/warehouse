@@ -61,6 +61,7 @@ async def test_require_by_barcode_not_found(
 
 async def test_create_product(
     products_service,
+    just_user,
 ):
     data = product.ProductCreate(
         sku="SKU-001",
@@ -71,7 +72,7 @@ async def test_create_product(
         internal_comment="Comment",
     )
 
-    created = await products_service.create_product(data, uuid7())
+    created = await products_service.create_product(data=data, created_by=just_user.id)
 
     assert created.id is not None
     assert created.sku == "SKU-001"
@@ -84,6 +85,7 @@ async def test_create_product(
 
 async def test_update_product(
     products_service,
+    just_user,
 ):
     instance = await ProductFactory.create_async()
 
@@ -93,6 +95,7 @@ async def test_update_product(
             name="Updated",
             description="Updated description",
         ),
+        created_by=just_user.id
     )
 
     assert updated.id == instance.id
@@ -102,11 +105,13 @@ async def test_update_product(
 
 async def test_delete_product(
     products_service,
+    just_user,
 ):
     instance = await ProductFactory.create_async()
 
     deleted = await products_service.delete_product(
         product_id=instance.id,
+        created_by=just_user.id
     )
 
     assert deleted.is_active is False

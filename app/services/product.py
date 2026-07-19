@@ -6,6 +6,7 @@ from advanced_alchemy.filters import FilterTypes, LimitOffset
 from advanced_alchemy.repository import OrderingPair
 from advanced_alchemy.service import SQLAlchemyAsyncRepositoryService
 from advanced_alchemy.utils.dataclass import Empty
+from sqlalchemy import orm
 from sqlalchemy.orm.interfaces import ORMOption
 
 from app import models
@@ -19,6 +20,9 @@ from app.services import LogsService
 if TYPE_CHECKING:
     pass
 
+_DEFAULT_LOAD = [
+    orm.selectinload(models.Product.files),
+]
 
 class ProductsService(SQLAlchemyAsyncRepositoryService[models.Product]):
 
@@ -42,7 +46,7 @@ class ProductsService(SQLAlchemyAsyncRepositoryService[models.Product]):
             self,
             product_id: UUID,
             *,
-            load: Sequence[ORMOption] | None = None,
+            load: Sequence[ORMOption] = _DEFAULT_LOAD,
     ) -> models.Product:
         return await self.repository.require(
             id=product_id,
@@ -52,7 +56,7 @@ class ProductsService(SQLAlchemyAsyncRepositoryService[models.Product]):
     async def list_products(
             self,
             *filters: FilterTypes,
-            load: Sequence[ORMOption] | None = None,
+            load: Sequence[ORMOption] = _DEFAULT_LOAD,
             execution_options: dict[str, Any] | None = None,
             order_by: Sequence[OrderingPair] | OrderingPair | None = None,
             error_messages: ErrorMessages | None = Empty,
@@ -71,15 +75,36 @@ class ProductsService(SQLAlchemyAsyncRepositoryService[models.Product]):
             error_messages=error_messages,
         )
 
+    async def list_products_with_files(
+            self,
+            *filters: FilterTypes,
+            execution_options: dict[str, Any] | None = None,
+            order_by: Sequence[OrderingPair] | OrderingPair | None = None,
+            error_messages: ErrorMessages | None = Empty,
+            limit: int = 20,
+            offset: int = 0,
+    ) -> tuple[Sequence[models.Product], int]:
+        return await self.list_and_count(
+            *filters,
+            LimitOffset(
+                limit=limit,
+                offset=offset,
+            ),
+            load=_DEFAULT_LOAD,
+            execution_options=execution_options,
+            order_by=order_by,
+            error_messages=error_messages,
+        )
+
     async def require_by_sku(
         self,
         sku: str,
-        load: Sequence[ORMOption] | None = None,
+        load: Sequence[ORMOption] = _DEFAULT_LOAD,
     ) -> Product:
         return await self.repository.require_by_sku(sku=sku, load=load)
 
     async def require_by_barcode(
-        self, barcode: str, load: Sequence[ORMOption] | None = None
+        self, barcode: str, load: Sequence[ORMOption] = _DEFAULT_LOAD
     ) -> Product:
         return await self.repository.require_by_barcode(barcode=barcode, load=load)
 
@@ -110,7 +135,9 @@ class ProductsService(SQLAlchemyAsyncRepositoryService[models.Product]):
                 ),
             )
             await self.session.commit()
-            return product
+            return await self.require(
+                product_id=product.id,
+            )
         except Exception as e:
             await self.session.rollback()
             raise
@@ -147,7 +174,9 @@ class ProductsService(SQLAlchemyAsyncRepositoryService[models.Product]):
                 ),
             )
             await self.session.commit()
-            return product
+            return await self.require(
+                product_id=product.id,
+            )
         except Exception:
             await self.session.rollback()
             raise

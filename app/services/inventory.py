@@ -29,7 +29,7 @@ class InventoriesService(SQLAlchemyAsyncRepositoryService[models.Inventory]):
 
     _DEFAULT_LOAD = [
         orm.selectinload(models.Inventory.warehouse),
-        orm.selectinload(models.Inventory.product),
+        orm.selectinload(models.Inventory.product).selectinload(models.Product.files),
     ]
 
     def __init__(

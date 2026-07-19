@@ -73,7 +73,6 @@ class StockMovementsService(SQLAlchemyAsyncRepositoryService[models.StockMovemen
             id=id,
             load=load,
         )
-        print(f"!!!!>>> {id=} {movement=}")
         if movement is None:
             raise StockMovementNotFound(id=id)
         return movement
@@ -83,7 +82,7 @@ class StockMovementsService(SQLAlchemyAsyncRepositoryService[models.StockMovemen
             id: UUID,
     ) -> models.StockMovement:
         _DETAILS_LOAD = [
-            orm.selectinload(models.StockMovement.product),
+            orm.selectinload(models.StockMovement.product).selectinload(models.Product.files),
             orm.selectinload(models.StockMovement.warehouse),
             orm.selectinload(
                 models.StockMovement.created_by_user,
@@ -207,7 +206,7 @@ class StockMovementsService(SQLAlchemyAsyncRepositoryService[models.StockMovemen
         _DETAILS_LOAD = [
             orm.selectinload(
                 models.StockMovement.product,
-            ),
+            ).selectinload(models.Product.files),
             orm.selectinload(
                 models.StockMovement.warehouse,
             ),
@@ -246,7 +245,7 @@ class StockMovementsService(SQLAlchemyAsyncRepositoryService[models.StockMovemen
         _DETAILS_LOAD = [
             orm.selectinload(
                 models.StockMovement.product,
-            ),
+            ).selectinload(models.Product.files),
             orm.selectinload(
                 models.StockMovement.warehouse,
             ),

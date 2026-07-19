@@ -16,4 +16,5 @@ class ProductFactory(SQLAlchemyFactory[models.Product]):
     name = Use(lambda: f"Name {uuid4().hex}")
     description = Use(lambda: f"Description {uuid4().hex}")
     unit =  Use(lambda: random.choice(list(ProductUnit)))
+    files = Ignore()
     is_active = True

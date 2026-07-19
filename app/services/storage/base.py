@@ -4,6 +4,8 @@ from typing import BinaryIO
 
 from fastapi import UploadFile
 
+from app.services import StoredObject
+
 
 class StorageService(ABC):
 
@@ -13,9 +15,18 @@ class StorageService(ABC):
             *,
             object_path: str,
             file: UploadFile,
-    ) -> str:
+            max_size: int,
+    ) -> StoredObject:
         ...
 
+    @abstractmethod
+    def absolute_path(
+            self,
+            *,
+            object_path: str,
+    ) -> Path:
+        ...
+    
     @abstractmethod
     async def delete(
         self,
@@ -30,19 +41,19 @@ class StorageService(ABC):
         object_path: str,
     ) -> bool: ...
 
-    @abstractmethod
-    async def open(
-        self,
-        *,
-        object_path: str,
-    ) -> BinaryIO: ...
+    # @abstractmethod
+    # async def open(
+    #     self,
+    #     *,
+    #     object_path: str,
+    # ) -> BinaryIO: ...
 
-    @abstractmethod
-    def absolute_path(
-        self,
-        *,
-        object_path: str,
-    ) -> Path: ...
+    # @abstractmethod
+    # def absolute_path(
+    #     self,
+    #     *,
+    #     object_path: str,
+    # ) -> Path: ...
 
     @abstractmethod
     def url(
