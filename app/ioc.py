@@ -1,5 +1,7 @@
 from modern_di import Group, Scope, providers
 
+from app.messaging.kafka_event_bus import KafkaEventBus
+from app.notifications.service import NotificationService
 from app.repositories.role import RoleRepository
 from app.resources.db import (
     close_sa_engine,
@@ -7,6 +9,7 @@ from app.resources.db import (
     create_sa_engine,
     create_session,
 )
+from app.resources.kafka import create_kafka_producer
 from app.services import (
     RolesService,
     UsersService,
@@ -34,6 +37,18 @@ class Dependencies(Group):
         scope=Scope.REQUEST,
         creator=create_session,
         cache_settings=providers.CacheSettings(finalizer=close_session),
+    )
+    kafka_producer = providers.Factory(
+        creator=create_kafka_producer,
+        cache=True,
+    )
+    event_bus = providers.Factory(
+        # scope=Scope.REQUEST,
+        creator=KafkaEventBus,
+        kwargs={
+            "producer": kafka_producer,
+        },
+        cache=True,
     )
     permissions_service = providers.Factory(
         scope=Scope.REQUEST,
@@ -154,5 +169,15 @@ class Dependencies(Group):
             "inventories_service": inventories_service,
             "products_service": products_service,
             "logs_service": logs_service,
+            "event_bus": event_bus,
         }
+    )
+
+    notification_service = providers.Factory(
+        scope=Scope.REQUEST,
+        creator=NotificationService,
+        kwargs={
+            "products_service": products_service,
+            "warehouses_service": warehouses_service,
+        },
     )

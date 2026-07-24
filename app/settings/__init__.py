@@ -96,6 +96,9 @@ class Settings(pydantic_settings.BaseSettings):
             case ProductFileKind.DOCUMENT:
                 return self.max_document_size
 
+    ## kafka
+    kafka_bootstrap_servers: str
+
     model_config = SettingsConfigDict(
         env_file=(
             ".env",

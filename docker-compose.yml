@@ -27,18 +27,34 @@ services:
       - -m
       - app
 
-  playground:
-    build: .
+#  playground:
+#    build: .
+#    command:
+#      - sleep
+#      - infinity
+#
+#    env_file:
+#      - .env
+#
+#    volumes:
+#      - .:/code
+#
+#    depends_on:
+#      kafka:
+#        condition: service_started
+
+  notifications:
+    build:
+      context: .
     command:
-      - sleep
-      - infinity
-
-    env_file:
-      - .env
-
-    volumes:
-      - .:/code
-
+      - uv
+      - run
+      - python
+      - -m
+      - app.workers.notifications
     depends_on:
       kafka:
         condition: service_started
+    env_file:
+      - .env
+    restart: unless-stopped

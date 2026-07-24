@@ -5,6 +5,8 @@ from pathlib import Path
 
 import modern_di_fastapi
 import pytest
+import pytest_asyncio
+from aiokafka import AIOKafkaProducer
 from asgi_lifespan import LifespanManager
 from httpx import ASGITransport, AsyncClient, Response
 from polyfactory.factories.sqlalchemy_factory import SQLAlchemyFactory
@@ -13,7 +15,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app import ioc, models
 from app.application import build_app
 from app.enums.permission_code import PermissionCode, ADMIN_PERMISSIONS
+from app.messaging.kafka_event_bus import KafkaEventBus
 from app.resources.db import create_sa_engine
+from app.resources.kafka import create_kafka_producer
 from app.services import (
     UsersService,
     RolesService,
@@ -26,6 +30,7 @@ from app.services import (
     PasswordPolicy,
     AuthService, LogsService,
 )
+from app.services.event_bus import EventBus
 from app.services.file import FilesService
 from app.services.inventory import InventoriesService
 from app.services.product import ProductsService
@@ -283,6 +288,20 @@ def inventories_service(
         auto_commit=True,
     )
 
+@pytest_asyncio.fixture
+async def kafka_producer() -> AIOKafkaProducer:
+    async for producer in create_kafka_producer():
+        yield producer
+
+
+@pytest.fixture
+def event_bus(
+    kafka_producer: AIOKafkaProducer,
+) -> KafkaEventBus:
+    return KafkaEventBus(
+        producer=kafka_producer,
+    )
+
 
 @pytest.fixture
 def stock_movements_service(
@@ -291,6 +310,7 @@ def stock_movements_service(
     inventories_service: InventoriesService,
     products_service: ProductsService,
     logs_service: LogsService,
+    event_bus: EventBus,
 ) -> StockMovementsService:
     return StockMovementsService(
         session=db_session,
@@ -299,7 +319,7 @@ def stock_movements_service(
         inventories_service=inventories_service,
         products_service=products_service,
         logs_service=logs_service,
-
+        event_bus=event_bus,
     )
 
 

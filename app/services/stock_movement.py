@@ -4,6 +4,7 @@ from uuid import UUID
 
 from advanced_alchemy.base import ModelProtocol
 from advanced_alchemy.service import SQLAlchemyAsyncRepositoryService
+from aiokafka import record
 from sqlalchemy import orm
 from sqlalchemy.orm.interfaces import ORMOption
 
@@ -11,11 +12,13 @@ from app import models
 from app.enums.log_action import LogAction
 from app.enums.log_entity import LogEntity
 from app.enums.stock_movement_operation import StockMovementOperation
+from app.events.stock import StockMovementRecorded
 from app.exceptions.common import StockMovementNotFound
 from app.repositories.stock_movement import StockMovementRepository
 from app.schemas import stock_movement, log
 from app.schemas.stock_movement import StockMovementCreate
 from app.services import LogsService
+from app.services.event_bus import EventBus
 from app.services.inventory import InventoriesService
 from app.services.product import ProductsService
 from app.services.warehouse import WarehousesService
@@ -33,6 +36,7 @@ class StockMovementsService(SQLAlchemyAsyncRepositoryService[models.StockMovemen
         products_service: ProductsService,
         inventories_service: InventoriesService,
         logs_service: LogsService,
+        event_bus: EventBus,
     ):
         super().__init__(
             session=session,
@@ -43,6 +47,7 @@ class StockMovementsService(SQLAlchemyAsyncRepositoryService[models.StockMovemen
         self.products_service = products_service
         self.inventories_service = inventories_service
         self.logs_service = logs_service
+        self.event_bus = event_bus
 
     def _build_movement(
             self,
@@ -133,11 +138,23 @@ class StockMovementsService(SQLAlchemyAsyncRepositoryService[models.StockMovemen
                 ),
             )
             await self.session.commit()
-            return movement
         except Exception:
             await self.session.rollback()
             raise
 
+        # TODO: Replace with Transactional Outbox.
+        await self.event_bus.publish(
+            partition_key=str(movement.product_id),
+            event=StockMovementRecorded(
+                movement_id=movement.id,
+                product_id=movement.product_id,
+                warehouse_id=movement.warehouse_id,
+                movement_type=movement.operation,
+                quantity=movement.quantity,
+                created_at=movement.created_at,
+            ),
+        )
+        return movement
 
     async def issue(
             self,
@@ -173,10 +190,24 @@ class StockMovementsService(SQLAlchemyAsyncRepositoryService[models.StockMovemen
                 ),
             )
             await self.session.commit()
-            return movement
+
         except Exception:
             await self.session.rollback()
             raise
+
+        # TODO: Replace with Transactional Outbox.
+        await self.event_bus.publish(
+            partition_key=str(movement.product_id),
+            event=StockMovementRecorded(
+                movement_id=movement.id,
+                product_id=movement.product_id,
+                warehouse_id=movement.warehouse_id,
+                movement_type=movement.operation,
+                quantity=movement.quantity,
+                created_at=movement.created_at,
+            ),
+        )
+        return movement
 
     async def list_for_product(
         self,
