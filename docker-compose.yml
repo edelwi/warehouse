@@ -2,30 +2,43 @@ services:
   application:
     build:
       context: .
-      dockerfile: ./Dockerfile
+      dockerfile: Dockerfile
+
     restart: always
+
+    env_file:
+      - .env
+
     volumes:
       - .:/code
       - /code/.venv
+
     ports:
       - "8000:8000"
+
     depends_on:
       db:
         condition: service_healthy
-    environment:
-      - SERVICE_DEBUG=true
-      - SERVICE_ENVIRONMENT=ci
-      - DB_DSN=postgresql+asyncpg://postgres:password@db/postgres
-    command:
-      ["uv", "run", "python", "-m", "app"]
 
-  db:
-    image: postgres:14
-    restart: always
-    environment:
-      - POSTGRES_PASSWORD=password
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres -d postgres"]
-      interval: 1s
-      timeout: 5s
-      retries: 15
+    command:
+      - uv
+      - run
+      - python
+      - -m
+      - app
+
+  playground:
+    build: .
+    command:
+      - sleep
+      - infinity
+
+    env_file:
+      - .env
+
+    volumes:
+      - .:/code
+
+    depends_on:
+      kafka:
+        condition: service_started

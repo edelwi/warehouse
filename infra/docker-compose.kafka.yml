@@ -1,0 +1,25 @@
+services:
+  kafka:
+    image: apache/kafka:4.1.0
+    restart: unless-stopped
+
+    env_file:
+      - infra/.env.kafka
+
+    ports:
+      - "9092:9092"
+
+  kafka-ui:
+    image: provectuslabs/kafka-ui:latest
+    restart: unless-stopped
+
+    env_file:
+      - infra/.env.kafka-ui
+
+    ports:
+      - "8080:8080"
+
+    depends_on:
+      kafka:
+        condition: service_started
+

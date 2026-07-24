@@ -1,0 +1,1 @@
+- Урок №1. Consumer Group не может работать, пока Kafka не сможет создать внутренний topic __consumer_offsets.
