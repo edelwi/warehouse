@@ -1,3 +1,4 @@
+import asyncio
 import logging
 
 import modern_di
@@ -25,7 +26,15 @@ class StockEventsConsumer:
 
     async def run(self) -> None:
         async for message in self._consumer:
-            await self._handle_message(message)
+            try:
+                await self._handle_message(message)
+                await self._consumer.commit()
+            except asyncio.CancelledError:
+                raise
+            except Exception:
+                self._logger.exception(
+                    "Failed to process message",
+                )
 
     async def _handle_message(
         self,

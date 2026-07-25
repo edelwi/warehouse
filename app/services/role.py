@@ -7,7 +7,7 @@ from sqlalchemy import orm
 from sqlalchemy.orm.interfaces import ORMOption
 
 from app import models
-from app.exceptions.common import RoleNotFound, PermissionNotFound
+from app.exceptions.common import RoleNotFound, PermissionNotFound, EntityNotFound
 from app.repositories.role import RoleRepository
 from app.schemas import role
 from app.services import PermissionsService
@@ -139,6 +139,19 @@ class RolesService(SQLAlchemyAsyncRepositoryService[models.Role]):
 
         return role
 
+    async def get_by_name(self, name: str) -> models.Role:
+        role = await self.get_one_or_none(
+            models.Role.name == name,
+            load=[
+                orm.selectinload(models.Role.permissions),
+            ],
+        )
+
+        if role is None:
+            raise EntityNotFound(name=name)
+
+        return role
+
     async def replace_permissions(
         self,
         role_id: UUID,
@@ -224,3 +237,4 @@ class RolesService(SQLAlchemyAsyncRepositoryService[models.Role]):
         updated = await self.update(role)
         out = await self.require_with_permissions(role_id=updated.id)
         return out
+

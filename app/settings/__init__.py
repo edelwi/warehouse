@@ -98,7 +98,7 @@ class Settings(pydantic_settings.BaseSettings):
 
     ## kafka
     kafka_bootstrap_servers: str
-
+    outbox_batch_size: int = 100
     model_config = SettingsConfigDict(
         env_file=(
             ".env",

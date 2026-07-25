@@ -6,7 +6,7 @@ from enum import StrEnum
 from pathlib import Path
 
 from app.resources.db import create_sa_engine, create_session, close_session, close_sa_engine
-from app.seeds.service import SeedService
+
 from app.services import PermissionsService, RolesService, UsersService, PasswordService, PasswordPolicy
 from app.settings import PasswordPolicySettings
 from app.settings.seeds import SeedSettings
@@ -53,6 +53,8 @@ async def run(
     env_file: Path,
     command: SeedCommand,
 ) -> None:
+    from app.seeds.service import SeedService
+
     settings = SeedSettings.from_file(env_file)
 
     engine = create_sa_engine()
@@ -127,3 +129,7 @@ if __name__ == "__main__":
 # python -m app.seeds.main roles
 # python -m app.seeds.main admin
 # python -m app.seeds.main --env .env.seed.dev
+# uv run -m app.seeds.main --env app/settings/.env.seed
+# uv run -m app.seeds.main permissions --env app/settings/.env.seed
+# uv run -m app.seeds.main roles --env app/settings/.env.seed
+# uv run -m app.seeds.main admin --env app/settings/.env.seed

@@ -58,3 +58,19 @@ services:
     env_file:
       - .env
     restart: unless-stopped
+
+  outbox-publisher:
+    build:
+      context: .
+    command:
+      - uv
+      - run
+      - python
+      - -m
+      - app.workers.outbox
+    depends_on:
+      kafka:
+        condition: service_started
+    env_file:
+      - .env
+    restart: unless-stopped

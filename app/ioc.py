@@ -2,6 +2,7 @@ from modern_di import Group, Scope, providers
 
 from app.messaging.kafka_event_bus import KafkaEventBus
 from app.notifications.service import NotificationService
+from app.publishers.outbox import OutboxPublisher
 from app.repositories.role import RoleRepository
 from app.resources.db import (
     close_sa_engine,
@@ -19,6 +20,7 @@ from app.services import (
 )
 from app.services.clock import Clock
 from app.services.inventory import InventoriesService
+from app.services.outbox import OutboxService
 from app.services.password_policy import PasswordPolicy
 from app.services.product import ProductsService
 from app.services.refresh_token import RefreshTokensService
@@ -42,8 +44,8 @@ class Dependencies(Group):
         creator=create_kafka_producer,
         cache=True,
     )
+
     event_bus = providers.Factory(
-        # scope=Scope.REQUEST,
         creator=KafkaEventBus,
         kwargs={
             "producer": kafka_producer,
@@ -158,6 +160,14 @@ class Dependencies(Group):
             "auto_commit": False,
         }
     )
+    outbox_service = providers.Factory(
+        scope=Scope.REQUEST,
+        creator=OutboxService,
+        kwargs={
+            "session": session,
+            "auto_commit": False,
+        }
+    )
 
     stock_movements_service = providers.Factory(
         scope=Scope.REQUEST,
@@ -169,7 +179,8 @@ class Dependencies(Group):
             "inventories_service": inventories_service,
             "products_service": products_service,
             "logs_service": logs_service,
-            "event_bus": event_bus,
+            # "event_bus": event_bus,
+            "outbox_service": outbox_service,
         }
     )
 
@@ -180,4 +191,13 @@ class Dependencies(Group):
             "products_service": products_service,
             "warehouses_service": warehouses_service,
         },
+    )
+
+    outbox_publisher = providers.Factory(
+        scope=Scope.REQUEST,
+        creator=OutboxPublisher,
+        kwargs={
+            "outbox_service": outbox_service,
+            "event_bus": event_bus,
+        }
     )

@@ -27,6 +27,7 @@ async def create_kafka_consumer(
         bootstrap_servers=settings.kafka_bootstrap_servers,
         group_id=group_id,
         auto_offset_reset="latest",
+        enable_auto_commit=False,
     )
 
     await consumer.start()

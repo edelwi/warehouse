@@ -1,16 +1,14 @@
 from __future__ import annotations
 
+from app.enums.role_code import RoleCode
+from app.exceptions.common import EntityNotFound
+from app.schemas.role import RoleCreate
+from app.schemas.user import UserCreate
 from app.seeds.data import ROLES
-from app.seeds.settings import SeedSettings
-from app.schemas.permission import PermissionCode
-from app.schemas.role import RoleCode
-from app.schemas import permission
-from app.schemas import role
-from app.schemas import user
+from app.schemas.permission import PermissionCode, PermissionCreate
+from app.services import UsersService, RolesService, PermissionsService
 
-from app.services.permissions import PermissionsService
-from app.services.roles import RolesService
-from app.services.users import UsersService
+from app.settings.seeds import SeedSettings
 
 
 class SeedService:
@@ -48,22 +46,22 @@ class SeedService:
 
             if permission is None:
                 await self.permissions_service.create_permission(
-                    permission.PermissionCreate(
+                    PermissionCreate(
                         code=code,
-                        name=code.label,
-                        description=code.description,
+                        name=code,
+                        description=code,
                     ),
                 )
                 continue
 
             changed = False
 
-            if permission.name != code.label:
-                permission.name = code.label
+            if permission.name != code:
+                permission.name = code
                 changed = True
 
-            if permission.description != code.description:
-                permission.description = code.description
+            if permission.description != code:
+                permission.description = code
                 changed = True
 
             if changed:
@@ -75,15 +73,22 @@ class SeedService:
             self,
     ) -> None:
         for code, data in ROLES.items():
-            role = await self.roles_service.get_by_code(
-                code,
-            )
+            try:
+                role = await self.roles_service.get_by_name(
+                    name=code,
+                )
+            except EntityNotFound:
+                role = None
 
+            permissions = await self.permissions_service.get_many_by_codes(
+                codes=data["permissions"],
+            )
             if role is None:
                 role = await self.roles_service.create_role(
-                    role.RoleCreate(
-                        code=code,
-                        name=data["name"],
+                    RoleCreate(
+                        name=code,
+                        description=data['name'],
+                        permission_ids=[p.id for p in permissions],
                     ),
                 )
             elif role.name != data["name"]:
@@ -91,10 +96,6 @@ class SeedService:
                 role = await self.roles_service.update(
                     role,
                 )
-
-            permissions = await self.permissions_service.get_many_by_codes(
-                data["permissions"],
-            )
 
             await self.roles_service.replace_permissions(
                 role.id,
@@ -134,7 +135,7 @@ class SeedService:
             role_code: RoleCode,
             update_password: bool,
     ) -> None:
-        role = await self.roles_service.get_by_code(
+        role = await self.roles_service.get_by_name(
             role_code,
         )
 
@@ -149,7 +150,7 @@ class SeedService:
 
         if existing is None:
             await self.users_service.create_user(
-                user.UserCreate(
+                UserCreate(
                     email=email,
                     first_name=first_name,
                     last_name=last_name,

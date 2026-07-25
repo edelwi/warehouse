@@ -5,6 +5,7 @@ from datetime import datetime
 from modern_di import container
 
 from app.enums.stock_movement_operation import StockMovementOperation
+from app.enums.topics import Topics
 from app.events.stock import StockMovementRecorded
 from app.services.event_bus import EventBus
 
@@ -21,6 +22,7 @@ async def main():
             quantity=10,
             created_at=datetime.datetime.now(),
         ),
+        topic=Topics.STOCK_MOVEMENT,
     )
 
 
