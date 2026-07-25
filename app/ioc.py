@@ -1,5 +1,6 @@
 from modern_di import Group, Scope, providers
 
+
 from app.messaging.kafka_event_bus import KafkaEventBus
 from app.notifications.service import NotificationService
 from app.publishers.outbox import OutboxPublisher
@@ -28,7 +29,7 @@ from app.services.stock_movement import StockMovementsService
 from app.services.storage.models import LocalStorageService
 from app.services.warehouse import WarehousesService
 from app.settings import settings, PasswordPolicySettings
-
+from app.messaging.handlers.stock import StockMovementRecordedHandler
 
 class Dependencies(Group):
     database_engine = providers.Factory(
@@ -200,4 +201,11 @@ class Dependencies(Group):
             "outbox_service": outbox_service,
             "event_bus": event_bus,
         }
+    )
+    stock_movement_recorded_handler = providers.Factory(
+        scope=Scope.REQUEST,
+        creator=StockMovementRecordedHandler,
+        kwargs={
+            "notification_service": notification_service,
+        },
     )

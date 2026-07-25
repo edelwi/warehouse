@@ -1,4 +1,5 @@
 import asyncio
+import json
 import logging
 
 import modern_di
@@ -6,14 +7,11 @@ from aiokafka import AIOKafkaConsumer
 from aiokafka.structs import ConsumerRecord
 from modern_di import Scope
 
-from app.events.stock import StockMovementRecorded
-from app.notifications.service import NotificationService
-
-logger = logging.getLogger(__name__)
+from app.messaging.event_router import EVENTS
 
 
 class StockEventsConsumer:
-    event_type = StockMovementRecorded
+    # event_type = StockMovementRecorded
 
     def __init__(
         self,
@@ -23,6 +21,7 @@ class StockEventsConsumer:
     ) -> None:
         self._consumer = consumer
         self._app_container = app_container
+        self._logger =  logging.getLogger(__name__)
 
     async def run(self) -> None:
         async for message in self._consumer:
@@ -37,16 +36,25 @@ class StockEventsConsumer:
                 )
 
     async def _handle_message(
-        self,
-        message: ConsumerRecord,
+            self,
+            message: ConsumerRecord,
     ) -> None:
-        event = self.event_type.model_validate_json(message.value)
+        payload = json.loads(message.value.decode("utf-8"))
+
+        registration = EVENTS.get(payload["event_type"])
+
+        if registration is None:
+            raise ValueError(
+                f"Unknown event type: {payload['event_type']}"
+            )
+
+        event = registration.event_type.model_validate(payload)
+
         async with self._app_container.build_child_container(
                 scope=Scope.REQUEST,
         ) as request_container:
-
-            notification_service = request_container.resolve(
-                NotificationService,
+            handler = request_container.resolve(
+                registration.handler_type,
             )
 
-            await notification_service.notify(event=event)
+            await handler.handle(event)
