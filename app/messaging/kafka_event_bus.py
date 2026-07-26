@@ -1,9 +1,8 @@
 from aiokafka import AIOKafkaProducer
-from pydantic import BaseModel
 
 from app.enums.topics import Topics
 from app.events.base import Event
-from app.services.event_bus import EventBus
+from app.messaging.event_bus import EventBus
 
 
 class KafkaEventBus(EventBus):

@@ -30,7 +30,7 @@ from app.services import (
     PasswordPolicy,
     AuthService, LogsService,
 )
-from app.services.event_bus import EventBus
+from app.messaging.event_bus import EventBus
 from app.services.file import FilesService
 from app.services.inventory import InventoriesService
 from app.services.product import ProductsService

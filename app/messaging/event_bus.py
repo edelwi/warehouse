@@ -1,5 +1,3 @@
-# app/services/event_bus.py
-
 from abc import abstractmethod
 from typing import Protocol
 

@@ -12,6 +12,8 @@ class StockMovementRecordedHandler:
 
     async def handle(
         self,
+            *,
         event: StockMovementRecorded,
     ):
+        # raise RuntimeError("Boom!")
         await self._notification_service.notify(event=event)

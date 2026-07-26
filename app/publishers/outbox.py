@@ -1,11 +1,10 @@
 import asyncio
 import logging
 
-from app.enums.stock_movement_operation import StockMovementOperation
 from app.enums.topics import Topics
 from app.events.stock import StockMovementRecorded
 from app.models import Outbox
-from app.services.event_bus import EventBus
+from app.messaging.event_bus import EventBus
 from app.services.outbox import OutboxService
 
 EVENT_TYPES = {

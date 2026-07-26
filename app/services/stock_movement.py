@@ -4,7 +4,6 @@ from uuid import UUID
 
 from advanced_alchemy.base import ModelProtocol
 from advanced_alchemy.service import SQLAlchemyAsyncRepositoryService
-from aiokafka import record
 from sqlalchemy import orm
 from sqlalchemy.orm.interfaces import ORMOption
 
@@ -16,10 +15,9 @@ from app.enums.topics import Topics
 from app.events.stock import StockMovementRecorded
 from app.exceptions.common import StockMovementNotFound
 from app.repositories.stock_movement import StockMovementRepository
-from app.schemas import stock_movement, log
+from app.schemas import log
 from app.schemas.stock_movement import StockMovementCreate
 from app.services import LogsService
-from app.services.event_bus import EventBus
 from app.services.inventory import InventoriesService
 from app.services.outbox import OutboxService
 from app.services.product import ProductsService

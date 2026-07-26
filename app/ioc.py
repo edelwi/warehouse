@@ -1,6 +1,7 @@
 from modern_di import Group, Scope, providers
 
-
+from app.messaging.dlq_publisher import DeadLetterPublisher
+from app.messaging.event_dispatcher import EventDispatcher
 from app.messaging.kafka_event_bus import KafkaEventBus
 from app.notifications.service import NotificationService
 from app.publishers.outbox import OutboxPublisher
@@ -41,18 +42,18 @@ class Dependencies(Group):
         creator=create_session,
         cache_settings=providers.CacheSettings(finalizer=close_session),
     )
-    kafka_producer = providers.Factory(
-        creator=create_kafka_producer,
-        cache=True,
-    )
-
-    event_bus = providers.Factory(
-        creator=KafkaEventBus,
-        kwargs={
-            "producer": kafka_producer,
-        },
-        cache=True,
-    )
+    # kafka_producer = providers.Factory(
+    #     creator=create_kafka_producer,
+    #     cache=True,
+    # )
+    #
+    # event_bus = providers.Factory(
+    #     creator=KafkaEventBus,
+    #     kwargs={
+    #         "producer": kafka_producer,
+    #     },
+    #     cache=True,
+    # )
     permissions_service = providers.Factory(
         scope=Scope.REQUEST,
         creator=PermissionsService,
@@ -194,14 +195,14 @@ class Dependencies(Group):
         },
     )
 
-    outbox_publisher = providers.Factory(
-        scope=Scope.REQUEST,
-        creator=OutboxPublisher,
-        kwargs={
-            "outbox_service": outbox_service,
-            "event_bus": event_bus,
-        }
-    )
+    # outbox_publisher = providers.Factory(
+    #     scope=Scope.REQUEST,
+    #     creator=OutboxPublisher,
+    #     kwargs={
+    #         "outbox_service": outbox_service,
+    #         "event_bus": event_bus,
+    #     }
+    # )
     stock_movement_recorded_handler = providers.Factory(
         scope=Scope.REQUEST,
         creator=StockMovementRecordedHandler,
@@ -209,3 +210,11 @@ class Dependencies(Group):
             "notification_service": notification_service,
         },
     )
+
+    # dead_letter_publisher = providers.Factory(
+    #     creator=DeadLetterPublisher,
+    #     kwargs={
+    #         "event_bus": event_bus,
+    #     },
+    #     cache=True
+    # )
