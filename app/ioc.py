@@ -21,9 +21,11 @@ from app.services import (
     JwtService, TokenHasher, AuthService, PermissionsService,
 )
 from app.services.clock import Clock
+from app.services.idempotency_service import IdempotencyService
 from app.services.inventory import InventoriesService
 from app.services.outbox import OutboxService
 from app.services.password_policy import PasswordPolicy
+from app.services.processed_event import ProcessedEventsService
 from app.services.product import ProductsService
 from app.services.refresh_token import RefreshTokensService
 from app.services.stock_movement import StockMovementsService
@@ -42,18 +44,6 @@ class Dependencies(Group):
         creator=create_session,
         cache_settings=providers.CacheSettings(finalizer=close_session),
     )
-    # kafka_producer = providers.Factory(
-    #     creator=create_kafka_producer,
-    #     cache=True,
-    # )
-    #
-    # event_bus = providers.Factory(
-    #     creator=KafkaEventBus,
-    #     kwargs={
-    #         "producer": kafka_producer,
-    #     },
-    #     cache=True,
-    # )
     permissions_service = providers.Factory(
         scope=Scope.REQUEST,
         creator=PermissionsService,
@@ -194,27 +184,27 @@ class Dependencies(Group):
             "warehouses_service": warehouses_service,
         },
     )
-
-    # outbox_publisher = providers.Factory(
-    #     scope=Scope.REQUEST,
-    #     creator=OutboxPublisher,
-    #     kwargs={
-    #         "outbox_service": outbox_service,
-    #         "event_bus": event_bus,
-    #     }
-    # )
+    processed_events_service = providers.Factory(
+        scope=Scope.REQUEST,
+        creator=ProcessedEventsService,
+        kwargs={
+            "session": session,
+            "auto_commit": False,
+        }
+    )
+    idempotency_service = providers.Factory(
+        scope=Scope.REQUEST,
+        creator=IdempotencyService,
+        kwargs={
+            "processed_events": processed_events_service,
+            "session": session,
+        },
+    )
     stock_movement_recorded_handler = providers.Factory(
         scope=Scope.REQUEST,
         creator=StockMovementRecordedHandler,
         kwargs={
             "notification_service": notification_service,
+            "idempotency_service": idempotency_service,
         },
     )
-
-    # dead_letter_publisher = providers.Factory(
-    #     creator=DeadLetterPublisher,
-    #     kwargs={
-    #         "event_bus": event_bus,
-    #     },
-    #     cache=True
-    # )

@@ -1,14 +1,20 @@
 from app.events.stock import StockMovementRecorded
+from app.messaging.handlers.base import EventHandler
 from app.notifications.service import NotificationService
+from app.services.idempotency_service import IdempotencyService
 
 
-class StockMovementRecordedHandler:
+class StockMovementRecordedHandler(EventHandler):
+    handler_name = "stock_notification"
 
     def __init__(
         self,
+        *,
         notification_service: NotificationService,
+        idempotency_service: IdempotencyService,
     ):
         self._notification_service = notification_service
+        self._idempotency = idempotency_service
 
     async def handle(
         self,
@@ -16,4 +22,10 @@ class StockMovementRecordedHandler:
         event: StockMovementRecorded,
     ):
         # raise RuntimeError("Boom!")
-        await self._notification_service.notify(event=event)
+        await self._idempotency.execute(
+            event_id=event.movement_id,
+            handler_name=self.handler_name,
+            callback=lambda: self._notification_service.notify(
+                event=event,
+            ),
+        )
