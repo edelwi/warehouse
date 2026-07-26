@@ -22,15 +22,7 @@ class Product(UUIDv7AuditBase):
     internal_comment: orm.Mapped[str | None] = orm.mapped_column(
         sa.UnicodeText, nullable=True
     )
-    # image_path: orm.Mapped[str | None] = orm.mapped_column(
-    #     sa.Unicode(512),
-    #     nullable=True,
-    # )
-    #
-    # video_path: orm.Mapped[str | None] = orm.mapped_column(
-    #     sa.Unicode(512),
-    #     nullable=True,
-    # )
+
     files: orm.Mapped[list["File"]] = orm.relationship(
         back_populates="product",
         cascade="all, delete-orphan",

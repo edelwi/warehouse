@@ -2,6 +2,7 @@ import asyncio
 import logging
 
 from app.enums.topics import Topics
+from app.events.new_product import NewProductRecorded
 from app.events.stock import StockMovementRecorded
 from app.models import Outbox
 from app.messaging.event_bus import EventBus
@@ -9,7 +10,9 @@ from app.services.outbox import OutboxService
 
 EVENT_TYPES = {
     "stock_movement_record": StockMovementRecorded,
+    "new_product_record": NewProductRecorded,
 }
+
 
 class OutboxPublisher:
 

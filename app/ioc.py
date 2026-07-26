@@ -1,18 +1,14 @@
 from modern_di import Group, Scope, providers
 
-from app.messaging.dlq_publisher import DeadLetterPublisher
-from app.messaging.event_dispatcher import EventDispatcher
-from app.messaging.kafka_event_bus import KafkaEventBus
-from app.notifications.service import NotificationService
-from app.publishers.outbox import OutboxPublisher
-from app.repositories.role import RoleRepository
+from app.messaging.handlers.new_product import NewProductRecordedHandler
+from app.notifications.services.product_notification import ProductNotificationService
+from app.notifications.services.stock_notification import StockNotificationService
 from app.resources.db import (
     close_sa_engine,
     close_session,
     create_sa_engine,
     create_session,
 )
-from app.resources.kafka import create_kafka_producer
 from app.services import (
     RolesService,
     UsersService,
@@ -134,6 +130,14 @@ class Dependencies(Group):
             "logs_service": logs_service,
         }
     )
+    outbox_service = providers.Factory(
+        scope=Scope.REQUEST,
+        creator=OutboxService,
+        kwargs={
+            "session": session,
+            "auto_commit": False,
+        }
+    )
     products_service = providers.Factory(
         scope=Scope.REQUEST,
         creator=ProductsService,
@@ -141,20 +145,12 @@ class Dependencies(Group):
             "session": session,
             "auto_commit": False,
             "logs_service": logs_service,
+            "outbox_service": outbox_service,
         }
     )
-
     inventories_service = providers.Factory(
         scope=Scope.REQUEST,
         creator=InventoriesService,
-        kwargs={
-            "session": session,
-            "auto_commit": False,
-        }
-    )
-    outbox_service = providers.Factory(
-        scope=Scope.REQUEST,
-        creator=OutboxService,
         kwargs={
             "session": session,
             "auto_commit": False,
@@ -176,13 +172,20 @@ class Dependencies(Group):
         }
     )
 
-    notification_service = providers.Factory(
+    stock_notification_service = providers.Factory(
         scope=Scope.REQUEST,
-        creator=NotificationService,
+        creator=StockNotificationService,
         kwargs={
             "products_service": products_service,
             "warehouses_service": warehouses_service,
         },
+    )
+    product_notification_service = providers.Factory(
+        scope=Scope.REQUEST,
+        creator=ProductNotificationService,
+        kwargs={
+            "products_service": products_service,
+        }
     )
     processed_events_service = providers.Factory(
         scope=Scope.REQUEST,
@@ -204,7 +207,15 @@ class Dependencies(Group):
         scope=Scope.REQUEST,
         creator=StockMovementRecordedHandler,
         kwargs={
-            "notification_service": notification_service,
+            "stock_notification_service": stock_notification_service,
             "idempotency_service": idempotency_service,
         },
+    )
+    new_product_recorded_handler = providers.Factory(
+        scope=Scope.REQUEST,
+        creator=NewProductRecordedHandler,
+        kwargs={
+            "product_notification_service": product_notification_service,
+            "idempotency_service": idempotency_service,
+        }
     )

@@ -1,6 +1,6 @@
 import logging
 
-from app.events.base import Event
+from app.events.stock import StockMovementRecorded
 from app.exceptions.common import ProductNotFound, WarehouseNotFound
 from app.services.product import ProductsService
 from app.services.warehouse import WarehousesService
@@ -8,7 +8,7 @@ from app.services.warehouse import WarehousesService
 logger = logging.getLogger(__name__)
 
 
-class NotificationService:
+class StockNotificationService:
     def __init__(
             self,
             products_service: ProductsService,
@@ -16,12 +16,12 @@ class NotificationService:
     ):
         self.products_service = products_service
         self.warehouses_service = warehouses_service
-        logger.info("NotificationService created")
+        logger.info("StockNotificationService created")
 
     async def notify(
         self,
         *,
-        event: Event,
+        event: StockMovementRecorded,
     ) -> None:
         
         try:

@@ -12,10 +12,13 @@ from sqlalchemy.orm.interfaces import ORMOption
 from app import models
 from app.enums.log_action import LogAction
 from app.enums.log_entity import LogEntity
+from app.enums.topics import Topics
+from app.events.new_product import NewProductRecorded
 from app.models import Product
 from app.repositories.product import ProductRepository
 from app.schemas import product, log
 from app.services import LogsService
+from app.services.outbox import OutboxService
 
 if TYPE_CHECKING:
     pass
@@ -34,6 +37,7 @@ class ProductsService(SQLAlchemyAsyncRepositoryService[models.Product]):
         session,
         auto_commit: bool,
         logs_service: LogsService,
+        outbox_service: OutboxService,
     ):
         super().__init__(
             session=session,
@@ -41,6 +45,7 @@ class ProductsService(SQLAlchemyAsyncRepositoryService[models.Product]):
         )
         self.session = session
         self.logs_service = logs_service
+        self.outbox_service = outbox_service
 
     async def require(
             self,
@@ -133,6 +138,11 @@ class ProductsService(SQLAlchemyAsyncRepositoryService[models.Product]):
                         "is_active": product.is_active,
                     },
                 ),
+            )
+            await self.outbox_service.store(
+                topic=Topics.PRODUCT_EVENTS,
+                partition_key=str(product.id),
+                event=NewProductRecorded.from_model(product),
             )
             await self.session.commit()
             return await self.require(

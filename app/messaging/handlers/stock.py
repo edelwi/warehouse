@@ -1,6 +1,7 @@
 from app.events.stock import StockMovementRecorded
 from app.messaging.handlers.base import EventHandler
-from app.notifications.service import NotificationService
+
+from app.notifications.services.stock_notification import StockNotificationService
 from app.services.idempotency_service import IdempotencyService
 
 
@@ -10,10 +11,10 @@ class StockMovementRecordedHandler(EventHandler):
     def __init__(
         self,
         *,
-        notification_service: NotificationService,
+        stock_notification_service: StockNotificationService,
         idempotency_service: IdempotencyService,
     ):
-        self._notification_service = notification_service
+        self._stock_notification_service = stock_notification_service
         self._idempotency = idempotency_service
 
     async def handle(
@@ -25,7 +26,7 @@ class StockMovementRecordedHandler(EventHandler):
         await self._idempotency.execute(
             event_id=event.movement_id,
             handler_name=self.handler_name,
-            callback=lambda: self._notification_service.notify(
+            callback=lambda: self._stock_notification_service.notify(
                 event=event,
             ),
         )
