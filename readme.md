@@ -22,6 +22,7 @@ The project demonstrates how to design reliable backend systems using asynchrono
 - Retry & Dead Letter Queue
 - Idempotent event processing
 - Clean Architecture principles
+- MCP Server
 
 ---
 
@@ -34,6 +35,7 @@ The project demonstrates how to design reliable backend systems using asynchrono
 - SQLAlchemy 2
 - Pydantic 2
 - modern-di
+- FastMCP
 
 ### Storage
 
@@ -231,3 +233,11 @@ docker compose \
 # Purpose
 
 The goal of this repository is to explore backend architecture commonly used in production systems, including reliable messaging, event processing, asynchronous programming, and scalable service design.
+
+
+# AI Integration
+
+The project exposes warehouse operations through
+the Model Context Protocol (MCP), allowing AI
+assistants to interact with the system using
+structured tools.
