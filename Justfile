@@ -27,3 +27,9 @@ lint:
     uv run ruff format .
     uv run ruff check . --fix
     uv run ty check
+
+mcp-inspect:
+	PYTHONPATH=/code uv run fastmcp inspect app/mcp/server.py
+
+mcp-json:
+	PYTHONPATH=/code uv run fastmcp inspect app/mcp/server.py --format mcp

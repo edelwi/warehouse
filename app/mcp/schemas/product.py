@@ -14,12 +14,14 @@ class GetProductRequest(BaseModel):
 
 class ListProductsRequest(BaseModel):
     limit: int = Field(
+        100,
         description="Maximum number of products to return. "
-                    "Must be between 0 and 200.",
+        "Must be between 0 and 200.",
         ge=0,
         le=200,
     )
     offset: int = Field(
+        0,
         description="Number of products to skip before returning results.",
         ge=0,
     )
