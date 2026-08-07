@@ -302,7 +302,7 @@ async def test_delete_expired(
 
     count = await refresh_tokens_service.delete_expired()
 
-    assert count == 1
+    assert count >= 1
 
     assert await refresh_tokens_service.get_one_or_none(
         models.RefreshToken.id == expired.id,

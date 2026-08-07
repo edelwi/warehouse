@@ -186,6 +186,7 @@ class StockMovementsService(SQLAlchemyAsyncRepositoryService[models.StockMovemen
                 ),
             )
             await self.outbox_service.store(
+                topic=Topics.STOCK_EVENTS,
                 partition_key=str(movement.product_id),
                 event=StockMovementRecorded.from_model(movement),
             )

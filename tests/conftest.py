@@ -15,8 +15,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app import ioc, models
 from app.application import build_app
 from app.enums.permission_code import PermissionCode, ADMIN_PERMISSIONS
+from app.mcp.server import create_mcp
 from app.messaging.kafka_event_bus import KafkaEventBus
-from app.resources.db import create_sa_engine
+from app.resources.db import create_sa_engine, create_session
 from app.resources.kafka import create_kafka_producer
 from app.services import (
     UsersService,
@@ -33,18 +34,35 @@ from app.services import (
 from app.messaging.event_bus import EventBus
 from app.services.file import FilesService
 from app.services.inventory import InventoriesService
+from app.services.outbox import OutboxService
 from app.services.product import ProductsService
 from app.services.stock_movement import StockMovementsService
 from app.services.storage.local import LocalStorageService
 from app.services.warehouse import WarehousesService
-from app.settings import settings, PasswordPolicySettings
+from app.settings import PasswordPolicySettings, TestSettings
 from tests.factories.permission import PermissionFactory
 from tests.factories.role import RoleFactory
 from tests.factories.user import UserFactory
+from sqlalchemy.ext import asyncio as sa
+
+from tests.mcp.conftest import make_test_mcp, create_mcp_test_engine
+from tests.mcp.container import build_test_mcp_container
 
 if typing.TYPE_CHECKING:
     import fastapi
     import modern_di
+
+settings = TestSettings()
+
+def create_test_engine() -> sa.AsyncEngine:
+    return sa.create_async_engine(
+        url=settings.db_dsn,
+        echo=settings.service_debug,
+        echo_pool=settings.service_debug,
+        pool_size=settings.db_pool_size,
+        max_overflow=settings.db_max_overflow,
+        pool_pre_ping=settings.db_pool_pre_ping,
+    )
 
 
 @dataclass(slots=True)
@@ -69,12 +87,23 @@ class LoginResult:
         }
 
 
+# @pytest.fixture
+# async def app() -> typing.AsyncIterator[fastapi.FastAPI]:
+#     app_ = build_app()
+#     async with LifespanManager(app_):
+#         yield app_
+
+
 @pytest.fixture
-async def app() -> typing.AsyncIterator[fastapi.FastAPI]:
-    app_ = build_app()
+async def app(
+    mcp_container: modern_di.Container,
+) -> typing.AsyncIterator[fastapi.FastAPI]:
+    mcp_server = create_mcp(mcp_container)
+
+    app_ = build_app(mcp_server)
+
     async with LifespanManager(app_):
         yield app_
-
 
 @pytest.fixture
 async def client(app: fastapi.FastAPI) -> typing.AsyncIterator[AsyncClient]:
@@ -96,6 +125,30 @@ async def di_container(
         await container.close_async()
 
 
+
+# @pytest.fixture
+# async def db_session(
+#     di_container: modern_di.Container,
+# ) -> typing.AsyncIterator[AsyncSession]:
+#     engine = create_sa_engine()
+#     connection = await engine.connect()
+#     transaction = await connection.begin()
+#     di_container.override(ioc.Dependencies.database_engine, connection)
+#
+#     try:
+#         yield AsyncSession(
+#             connection,
+#             expire_on_commit=False,
+#             autoflush=False,
+#             join_transaction_mode="create_savepoint",
+#         )
+#     finally:
+#         if connection.in_transaction():
+#             await transaction.rollback()
+#         await connection.close()
+#         await engine.dispose()
+#         di_container.reset_override()
+
 @pytest.fixture
 async def db_session(
     di_container: modern_di.Container,
@@ -103,21 +156,120 @@ async def db_session(
     engine = create_sa_engine()
     connection = await engine.connect()
     transaction = await connection.begin()
-    di_container.override(ioc.Dependencies.database_engine, connection)
+    import sqlalchemy as sa2
+    session = AsyncSession(
+        connection,
+        expire_on_commit=False,
+        autoflush=False,
+        join_transaction_mode="create_savepoint",
+    )
+
+    di_container.override(
+        ioc.Dependencies.database_engine,
+        connection,
+    )
+
+    result = await session.execute(
+        sa2.text(
+            "SELECT code FROM permissions ORDER BY code"
+        )
+    )
+    print("PERMISSIONS AT TEST START:", result.scalars().all())
 
     try:
-        yield AsyncSession(
-            connection,
-            expire_on_commit=False,
-            autoflush=False,
-            join_transaction_mode="create_savepoint",
-        )
+        yield session
     finally:
+        print(
+            "BEFORE ROLLBACK:",
+            connection.in_transaction(),
+            transaction,
+        )
+
         if connection.in_transaction():
             await transaction.rollback()
+
+        print(
+            "AFTER ROLLBACK:",
+            connection.in_transaction(),
+        )
+
+        await session.close()
         await connection.close()
         await engine.dispose()
         di_container.reset_override()
+
+from alembic import command
+from alembic.config import Config
+
+
+# def run_migrations() -> None:
+#     alembic_cfg = Config("alembic.ini")
+#     # alembic_cfg.set_main_option(
+#     #     "sqlalchemy.url",
+#     #     settings.db_dsn.replace("+asyncpg", ""),
+#     # )
+#     alembic_cfg.attributes["db_dsn"] = settings.db_dsn
+#     command.upgrade(alembic_cfg, "head")
+
+# def run_migrations() -> None:
+#     # Reset test database schema.
+#     import sqlalchemy as sa2
+#     engine = sa2.create_engine(
+#         settings.db_dsn.replace("+asyncpg", ""),
+#     )
+#
+#     with engine.begin() as connection:
+#         connection.execute(
+#             sa2.text("DROP SCHEMA public CASCADE"),
+#         )
+#         connection.execute(
+#             sa2.text("CREATE SCHEMA public"),
+#         )
+#
+#     engine.dispose()
+#     print(f">>> DB: {settings.db_dsn}")
+#     alembic_cfg = Config("alembic.ini")
+#     alembic_cfg.attributes["db_dsn"] = settings.db_dsn
+#
+#     command.upgrade(alembic_cfg, "head")
+
+
+def run_migrations() -> None:
+    import sqlalchemy as sa2
+    engine = sa2.create_engine(
+        settings.db_dsn.replace("+asyncpg", ""),
+    )
+
+    with engine.begin() as connection:
+        connection.execute(sa2.text("DROP SCHEMA public CASCADE"))
+        connection.execute(sa2.text("CREATE SCHEMA public"))
+
+    engine.dispose()
+
+    alembic_cfg = Config("alembic.ini")
+    alembic_cfg.attributes["db_dsn"] = settings.db_dsn
+
+    command.upgrade(alembic_cfg, "head")
+
+    engine = sa2.create_engine(
+        settings.db_dsn.replace("+asyncpg", ""),
+    )
+
+    with engine.connect() as connection:
+        result = connection.execute(
+            sa2.text("SELECT code FROM permissions ORDER BY code")
+        )
+        print(
+            "PERMISSIONS AFTER MIGRATIONS:",
+            result.scalars().all(),
+        )
+
+    engine.dispose()
+
+@pytest.fixture(scope="session", autouse=True)
+def migrate_test_database():
+    run_migrations()
+
 
 
 @pytest.fixture(autouse=True)
@@ -169,26 +321,6 @@ def files_service(
         products_service=products_service,
         logs_service=logs_service,
     )
-
-
-# @pytest.fixture
-# def users_service(
-#     db_session: AsyncSession,
-# ) -> UsersService:
-#     return UsersService(
-#         session=db_session,
-#         auto_commit=True,
-#         roles_service=RolesService(
-#             session=db_session,
-#             auto_commit=True,
-#             permissions_service=PermissionsService(
-#                 session=db_session,
-#                 auto_commit=True,
-#             ),
-#         ),
-#         password_service=PasswordService(),
-#         password_policy=PasswordPolicy(settings=PasswordPolicySettings()),
-#     )
 
 
 @pytest.fixture
@@ -266,16 +398,26 @@ def warehouses_service(
         logs_service=logs_service,
     )
 
+@pytest.fixture
+def outbox_service(
+        db_session: AsyncSession,
+) -> OutboxService:
+    return OutboxService(
+        session=db_session,
+        auto_commit=True,
+    )
 
 @pytest.fixture
 def products_service(
     db_session: AsyncSession,
     logs_service: LogsService,
+    outbox_service: OutboxService,
 ) -> ProductsService:
     return ProductsService(
         session=db_session,
         auto_commit=True,
         logs_service=logs_service,
+        outbox_service=outbox_service,
     )
 
 
@@ -310,7 +452,8 @@ def stock_movements_service(
     inventories_service: InventoriesService,
     products_service: ProductsService,
     logs_service: LogsService,
-    event_bus: EventBus,
+    # event_bus: EventBus,
+    outbox_service: OutboxService,
 ) -> StockMovementsService:
     return StockMovementsService(
         session=db_session,
@@ -319,7 +462,8 @@ def stock_movements_service(
         inventories_service=inventories_service,
         products_service=products_service,
         logs_service=logs_service,
-        event_bus=event_bus,
+        # event_bus=event_bus,
+        outbox_service=outbox_service,
     )
 
 
@@ -366,43 +510,6 @@ class FrozenClock(Clock):
 def frozen_clock():
     return FrozenClock()
 
-
-# @pytest.fixture
-# async def login(
-#     client: AsyncClient,
-#     password_service: PasswordService,
-#     set_async_session_in_base_sqlalchemy_factory,
-# ):
-#     async def _login(
-#         *,
-#         is_active: bool = True,
-#     ) -> dict[str, typing.Any]:
-#         role = await RoleFactory.create_async()
-#
-#         password = "Secret123!"
-#
-#         user = await UserFactory.create_async(
-#             roles=[role],
-#             is_active=is_active,
-#             password_hash=password_service.hash(password),
-#         )
-#
-#         response = await client.post(
-#             "/api/login",
-#             json={
-#                 "email": user.email,
-#                 "password": password,
-#             },
-#         )
-#
-#         return {
-#             "response": response,
-#             "user": user,
-#             "password": password,
-#             "body": response.json() if response.status_code == 200 else None,
-#         }
-#
-#     return _login
 
 
 @pytest.fixture
@@ -492,7 +599,10 @@ async def login_user(
                 "password": password,
             },
         )
-
+        print(
+            "CREATING PERMISSIONS:",
+            [permission.value for permission in permissions],
+        )
         return LoginResult(
             response=response,
             user=user,
@@ -564,3 +674,34 @@ async def create_user(
 @pytest.fixture
 async def just_user():
     return await UserFactory.create_async()
+
+
+@pytest.fixture
+def mcp_container(mcp_db_session):
+    return build_test_mcp_container(mcp_db_session)
+
+
+@pytest.fixture
+async def mcp_db_session() -> typing.AsyncIterator[AsyncSession]:
+    engine = create_mcp_test_engine()
+
+    connection = await engine.connect()
+    transaction = await connection.begin()
+
+    session = AsyncSession(
+        connection,
+        expire_on_commit=False,
+        autoflush=False,
+        join_transaction_mode="create_savepoint",
+    )
+
+    try:
+        yield session
+    finally:
+        await session.close()
+
+        if transaction.is_active:
+            await transaction.rollback()
+
+        await connection.close()
+        await engine.dispose()

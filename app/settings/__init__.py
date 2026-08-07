@@ -129,6 +129,15 @@ class Settings(pydantic_settings.BaseSettings):
             swagger_offline_docs=self.swagger_offline_docs,
         )
 
+class TestSettings(Settings):
+    db_dsn: str = "postgresql+asyncpg://postgres:password@db/warehouse_test"
+
+    model_config = SettingsConfigDict(
+        env_file=(
+            ".env.test",
+        ),
+    )
+
 class PasswordPolicySettings(pydantic_settings.BaseSettings):
     min_length: int = 10
     max_length: int = 128

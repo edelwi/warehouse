@@ -2,14 +2,30 @@ from contextlib import asynccontextmanager
 
 from fastmcp import FastMCP
 
+import app.mcp.container as mcp_container
 
-from app.notifications import build_container
+print("module:", mcp_container)
+print("function:", mcp_container.build_mcp_container)
 
+# @asynccontextmanager
+# async def lifespan(server: FastMCP):
+#     print("called:", mcp_container.build_mcp_container)
+#     container = mcp_container.build_mcp_container()
+#     print("MCP container:", id(container))
+#     async with container:
+#         yield {
+#             "container": container,
+#         }
 
-@asynccontextmanager
-async def lifespan(server: FastMCP):
+def create_lifespan(container):
+    @asynccontextmanager
+    async def lifespan(server: FastMCP):
+        print("\n========== LIFESPAN CONTAINER ==========")
+        print("container:", id(container))
 
-    async with build_container() as container:
-        yield {
-            "container": container,
-        }
+        async with container:
+            yield {
+                "container": container,
+            }
+
+    return lifespan

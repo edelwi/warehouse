@@ -7,10 +7,18 @@ from app.models import METADATA
 from app.settings import settings
 
 
-def get_dsn() -> URL:
-    db_dsn = settings.db_dsn_parsed
-    return db_dsn.set(drivername="postgresql")
+# def get_dsn() -> URL:
+#     db_dsn = settings.db_dsn_parsed
+#     return db_dsn.set(drivername="postgresql")
 
+from sqlalchemy.engine import URL, make_url
+
+def get_dsn() -> URL:
+    db_dsn = config.attributes.get(
+        "db_dsn",
+        settings.db_dsn,
+    )
+    return make_url(db_dsn).set(drivername="postgresql")
 
 # this is the Alembic Config object, which provides
 # access to the values within the .ini file in use.

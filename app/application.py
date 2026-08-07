@@ -5,6 +5,7 @@ import modern_di
 import modern_di_fastapi
 from advanced_alchemy.exceptions import DuplicateKeyError, NotFoundError
 from fastapi.routing import _merge_lifespan_context
+from fastmcp import FastMCP
 from fastmcp.utilities.lifespan import combine_lifespans
 from lite_bootstrap import FastAPIBootstrapper
 from opentelemetry.instrumentation.asyncpg import AsyncPGInstrumentor
@@ -13,7 +14,7 @@ from opentelemetry.instrumentation.sqlalchemy import SQLAlchemyInstrumentor
 from app import exceptions, ioc, auth
 from app.api import roles, users, logs, permissions, auth, warehouses, products, stock_movements, inventories
 from app.exceptions.base import ApplicationError
-from app.mcp.server import mcp
+from app.mcp.server import create_mcp
 from app.settings import settings
 from fastapi.staticfiles import StaticFiles
 
@@ -21,8 +22,11 @@ from fastapi.staticfiles import StaticFiles
 if typing.TYPE_CHECKING:
     import fastapi
 
-def setup_mcp(app: fastapi.FastAPI) -> None:
-    mcp_app = mcp.http_app(path="/")
+def setup_mcp(
+    app: fastapi.FastAPI,
+    mcp_server: FastMCP,
+) -> None:
+    mcp_app = mcp_server.http_app(path="/")
 
     app.router.lifespan_context = _merge_lifespan_context(
         app.router.lifespan_context,
@@ -30,19 +34,6 @@ def setup_mcp(app: fastapi.FastAPI) -> None:
     )
 
     app.mount("/api/mcp", mcp_app)
-
-# def setup_mcp(
-#     app: fastapi.FastAPI,
-#     container: modern_di.Container,
-# ) -> None:
-#     mcp_app = create_mcp_app(container)
-#
-#     app.router.lifespan_context = _merge_lifespan_context(
-#         app.router.lifespan_context,
-#         mcp_app.lifespan,
-#     )
-#
-#     app.mount("/api/mcp", mcp_app)
 
 
 def include_routers(app: fastapi.FastAPI) -> None:
@@ -57,8 +48,13 @@ def include_routers(app: fastapi.FastAPI) -> None:
     app.include_router(inventories.ROUTER, prefix="/api")
 
 
-def build_app() -> fastapi.FastAPI:
-    di_container = modern_di.Container(groups=[ioc.Dependencies], validate=True)
+def build_app(
+    mcp_server: FastMCP | None = None,
+) -> fastapi.FastAPI:
+    di_container = modern_di.Container(
+        groups=[ioc.Dependencies],
+        validate=True,
+    )
 
     bootstrap_config = dataclasses.replace(
         settings.api_bootstrapper_config,
@@ -66,23 +62,33 @@ def build_app() -> fastapi.FastAPI:
             SQLAlchemyInstrumentor(),
             AsyncPGInstrumentor(capture_parameters=True),
         ],
-
     )
 
-    bootstrapper = FastAPIBootstrapper(bootstrap_config=bootstrap_config)
+    bootstrapper = FastAPIBootstrapper(
+        bootstrap_config=bootstrap_config,
+    )
 
     app: fastapi.FastAPI = bootstrapper.bootstrap()
 
-    modern_di_fastapi.setup_di(app, di_container)
+    modern_di_fastapi.setup_di(
+        app,
+        di_container,
+    )
 
-    # REST
     include_routers(app)
+
     # MCP
-    setup_mcp(app)
+    if mcp_server is None:
+        mcp_server = create_mcp(di_container)
+
+    setup_mcp(app, mcp_server)
+
     # Static
     app.mount(
         settings.media_url,
-        StaticFiles(directory=settings.media_root),
+        StaticFiles(
+            directory=settings.media_root,
+        ),
         name="media",
     )
     app.add_exception_handler(

@@ -1,25 +1,35 @@
+import modern_di
 from fastmcp import FastMCP
 
-from app.mcp.lifespan import lifespan
+from app.mcp.container import build_mcp_container
+from app.mcp.lifespan import create_lifespan
 from app.mcp.middleware import ModernDIMiddleware
 
-mcp = FastMCP(
-    name="Warehouse MCP Server",
-    instructions=(
-        "Provides tools for interacting with the Warehouse system. "
-        "Use these tools to inspect products, inventory, stock movements, "
-        "and perform warehouse operations."
-    ),
-    version="0.1.0",
-    lifespan=lifespan,
-    middleware=[ModernDIMiddleware(),],
-)
+def create_mcp(container: modern_di.Container,) -> FastMCP:
+    from app.mcp.tools.products import register_product_tools
 
-from app.mcp.tools.system import register_system_tools
-from app.mcp.tools.products import register_product_tools
+    mcp_server = FastMCP(
+        name="Warehouse MCP Server",
+        instructions=(
+            "Provides tools for interacting with the Warehouse system. "
+            "Use these tools to inspect products, inventory, stock movements, "
+            "and perform warehouse operations."
+        ),
+        version="0.1.0",
+        lifespan=create_lifespan(container),
+        middleware=[ModernDIMiddleware()],
+    )
 
-register_system_tools(mcp)
-register_product_tools(mcp)
+    register_product_tools(mcp_server)
+    return mcp_server
+
+mcp = create_mcp(build_mcp_container())
+
+# from app.mcp.tools.system import register_system_tools
+# from app.mcp.tools.products import register_product_tools
+#
+# register_system_tools(mcp)
+# register_product_tools(mcp)
 
 if __name__ == "__main__":
     mcp.run()

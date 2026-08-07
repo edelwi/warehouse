@@ -54,6 +54,17 @@ def register_product_tools(mcp: FastMCP) -> None:
             ctx,
             ProductsService,
         )
+        print("\n========== INSIDE MCP TOOL ==========")
+        print("products_service:", id(products_service))
+        print("session:", id(products_service.session))
+        print("session.bind:", id(products_service.session.bind))
+
+        result = await products_service.list()
+
+        print(
+            "TOOL SERVICE PRODUCTS:",
+            [str(x.id) for x in result],
+        )
         prod, total = await products_service.list_products_with_files(
             order_by=[
                 (
