@@ -5,22 +5,31 @@ import modern_di
 import modern_di_fastapi
 from advanced_alchemy.exceptions import DuplicateKeyError, NotFoundError
 from fastapi.routing import _merge_lifespan_context
+from fastapi.staticfiles import StaticFiles
 from fastmcp import FastMCP
-from fastmcp.utilities.lifespan import combine_lifespans
 from lite_bootstrap import FastAPIBootstrapper
 from opentelemetry.instrumentation.asyncpg import AsyncPGInstrumentor
 from opentelemetry.instrumentation.sqlalchemy import SQLAlchemyInstrumentor
 
 from app import exceptions, ioc, auth
-from app.api import roles, users, logs, permissions, auth, warehouses, products, stock_movements, inventories
+from app.api import (
+    roles,
+    users,
+    logs,
+    permissions,
+    auth,
+    warehouses,
+    products,
+    stock_movements,
+    inventories,
+)
 from app.exceptions.base import ApplicationError
 from app.mcp.server import create_mcp
 from app.settings import settings
-from fastapi.staticfiles import StaticFiles
-
 
 if typing.TYPE_CHECKING:
     import fastapi
+
 
 def setup_mcp(
     app: fastapi.FastAPI,
@@ -50,12 +59,13 @@ def include_routers(app: fastapi.FastAPI) -> None:
 
 def build_app(
     mcp_server: FastMCP | None = None,
+    di_container: modern_di.Container | None = None,
 ) -> fastapi.FastAPI:
-    di_container = modern_di.Container(
-        groups=[ioc.Dependencies],
-        validate=True,
-    )
-
+    if di_container is None:
+        di_container = modern_di.Container(
+            groups=[ioc.Dependencies],
+            validate=True,
+        )
     bootstrap_config = dataclasses.replace(
         settings.api_bootstrapper_config,
         opentelemetry_instrumentors=[

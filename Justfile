@@ -33,3 +33,9 @@ mcp-inspect:
 
 mcp-json:
 	PYTHONPATH=/code uv run fastmcp inspect app/mcp/server.py --format mcp
+
+testall:
+    docker compose \
+    -f docker-compose.yml \
+    -f infra/docker-compose.kafka.yml \
+    -f infra/docker-compose.db.yml run application sh -c "sleep 1 && uv run pytest -v tests/"

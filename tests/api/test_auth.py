@@ -1,7 +1,8 @@
+import modern_di
 import pytest
 from httpx import AsyncClient
 
-from app.services import PasswordService, RefreshTokensService, JwtService, UsersService
+from app.services import PasswordService, RefreshTokensService, JwtService, UsersService, AuthService
 from tests.factories.role import RoleFactory
 from tests.factories.user import UserFactory
 
@@ -10,6 +11,7 @@ from tests.factories.user import UserFactory
 async def test_login_success(
     client: AsyncClient,
     password_service: PasswordService,
+    # di_container: modern_di.Container,
     set_async_session_in_base_sqlalchemy_factory,
 ):
     role = await RoleFactory.create_async()
@@ -19,7 +21,11 @@ async def test_login_success(
         is_active=True,
         password_hash=password_service.hash("secret-password"),
     )
-
+    # auth_service = await di_container.resolve(AuthService)
+    #
+    # print("AUTH SERVICE:", id(auth_service))
+    # print("AUTH SESSION:", id(auth_service.session))
+    # print("AUTH BIND:", id(auth_service.session.bind))
     response = await client.post(
         "/api/login",
         json={
@@ -27,7 +33,8 @@ async def test_login_success(
             "password": "secret-password",
         },
     )
-
+    print("STATUS:", response.status_code)
+    print("BODY:", response.text)
     assert response.status_code == 200
 
     body = response.json()
@@ -248,8 +255,6 @@ async def test_me_success(
     user = await users_service.require_with_permissions(user_id)
 
     for role in user.roles:
-        print(">>>> ROLE:", role.name)
-
         for permission in role.permissions:
             print(permission.code)
 

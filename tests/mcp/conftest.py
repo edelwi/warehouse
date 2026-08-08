@@ -19,7 +19,7 @@ settings = TestSettings()
 @pytest.fixture
 async def mcp_client(
     app: fastapi.FastAPI,
-    mcp_container: modern_di.Container,
+    # mcp_container: modern_di.Container,
 ) -> typing.AsyncIterator[Client]:
 
     def client_factory(

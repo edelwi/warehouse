@@ -7,6 +7,7 @@ from app.mcp.middleware import ModernDIMiddleware
 
 def create_mcp(container: modern_di.Container,) -> FastMCP:
     from app.mcp.tools.products import register_product_tools
+    from app.mcp.tools.system import register_system_tools
 
     mcp_server = FastMCP(
         name="Warehouse MCP Server",
@@ -19,17 +20,13 @@ def create_mcp(container: modern_di.Container,) -> FastMCP:
         lifespan=create_lifespan(container),
         middleware=[ModernDIMiddleware()],
     )
-
     register_product_tools(mcp_server)
+    register_system_tools(mcp_server)
+    ## Register tools here
     return mcp_server
 
 mcp = create_mcp(build_mcp_container())
 
-# from app.mcp.tools.system import register_system_tools
-# from app.mcp.tools.products import register_product_tools
-#
-# register_system_tools(mcp)
-# register_product_tools(mcp)
 
 if __name__ == "__main__":
     mcp.run()

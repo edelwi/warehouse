@@ -10,14 +10,15 @@ from aiokafka import AIOKafkaProducer
 from asgi_lifespan import LifespanManager
 from httpx import ASGITransport, AsyncClient, Response
 from polyfactory.factories.sqlalchemy_factory import SQLAlchemyFactory
+from sqlalchemy.ext import asyncio as sa
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app import ioc, models
+from app import models, ioc
 from app.application import build_app
 from app.enums.permission_code import PermissionCode, ADMIN_PERMISSIONS
 from app.mcp.server import create_mcp
 from app.messaging.kafka_event_bus import KafkaEventBus
-from app.resources.db import create_sa_engine, create_session
+from app.resources.db import create_sa_engine
 from app.resources.kafka import create_kafka_producer
 from app.services import (
     UsersService,
@@ -29,9 +30,9 @@ from app.services import (
     RefreshTokensService,
     TokenHasher,
     PasswordPolicy,
-    AuthService, LogsService,
+    AuthService,
+    LogsService,
 )
-from app.messaging.event_bus import EventBus
 from app.services.file import FilesService
 from app.services.inventory import InventoriesService
 from app.services.outbox import OutboxService
@@ -43,16 +44,16 @@ from app.settings import PasswordPolicySettings, TestSettings
 from tests.factories.permission import PermissionFactory
 from tests.factories.role import RoleFactory
 from tests.factories.user import UserFactory
-from sqlalchemy.ext import asyncio as sa
-
-from tests.mcp.conftest import make_test_mcp, create_mcp_test_engine
 from tests.mcp.container import build_test_mcp_container
 
 if typing.TYPE_CHECKING:
     import fastapi
-    import modern_di
+
+import modern_di
 
 settings = TestSettings()
+
+
 
 def create_test_engine() -> sa.AsyncEngine:
     return sa.create_async_engine(
@@ -64,6 +65,21 @@ def create_test_engine() -> sa.AsyncEngine:
         pool_pre_ping=settings.db_pool_pre_ping,
     )
 
+@pytest.fixture
+async def db_connection():
+    engine = create_test_engine()
+
+    connection = await engine.connect()
+    transaction = await connection.begin()
+
+    try:
+        yield connection
+    finally:
+        if connection.in_transaction():
+            await transaction.rollback()
+
+        await connection.close()
+        await engine.dispose()
 
 @dataclass(slots=True)
 class LoginResult:
@@ -74,11 +90,11 @@ class LoginResult:
 
     @property
     def access_token(self) -> str:
-        return self.body["access_token"]
+        return self.body.get("access_token", "") if self.body else ""
 
     @property
     def refresh_token(self) -> str:
-        return self.body["refresh_token"]
+        return self.body.get("refresh_token", "") if self.body else ""
 
     @property
     def auth_header(self) -> dict[str, str]:
@@ -87,23 +103,45 @@ class LoginResult:
         }
 
 
+
 # @pytest.fixture
-# async def app() -> typing.AsyncIterator[fastapi.FastAPI]:
-#     app_ = build_app()
+# async def app(
+#     mcp_container: modern_di.Container,
+#
+# ) -> typing.AsyncIterator[fastapi.FastAPI]:
+#
+#     mcp_server = create_mcp(mcp_container)
+#     app_ = build_app(
+#         mcp_server,
+#     )
+#
 #     async with LifespanManager(app_):
 #         yield app_
 
-
 @pytest.fixture
 async def app(
-    mcp_container: modern_di.Container,
+    db_connection,
 ) -> typing.AsyncIterator[fastapi.FastAPI]:
-    mcp_server = create_mcp(mcp_container)
 
-    app_ = build_app(mcp_server)
+    di_container = modern_di.Container(
+        groups=[ioc.Dependencies],
+        validate=True,
+    )
+
+    di_container.override(
+        ioc.Dependencies.database_engine,
+        db_connection,
+    )
+
+    app_ = build_app(
+        di_container=di_container,
+    )
 
     async with LifespanManager(app_):
         yield app_
+
+    await di_container.close_async()
+
 
 @pytest.fixture
 async def client(app: fastapi.FastAPI) -> typing.AsyncIterator[AsyncClient]:
@@ -113,6 +151,10 @@ async def client(app: fastapi.FastAPI) -> typing.AsyncIterator[AsyncClient]:
     ) as client:
         yield client
 
+
+# @pytest.fixture
+# def test_di_container():
+#     return build_test_di_container()
 
 @pytest.fixture
 async def di_container(
@@ -125,117 +167,87 @@ async def di_container(
         await container.close_async()
 
 
+# @pytest.fixture
+# async def db_session() -> typing.AsyncIterator[AsyncSession]:
+#     engine = create_sa_engine()
+#
+#     connection = await engine.connect()
+#     transaction = await connection.begin()
+#
+#     session = AsyncSession(
+#         connection,
+#         expire_on_commit=False,
+#         autoflush=False,
+#         join_transaction_mode="create_savepoint",
+#     )
+#     print("TEST DB SESSION", id(session), id(session.bind))
+#     try:
+#         yield session
+#     finally:
+#         if connection.in_transaction():
+#             await transaction.rollback()
+#
+#         await session.close()
+#         await connection.close()
+#         await engine.dispose()
 
 # @pytest.fixture
 # async def db_session(
 #     di_container: modern_di.Container,
 # ) -> typing.AsyncIterator[AsyncSession]:
 #     engine = create_sa_engine()
+#
 #     connection = await engine.connect()
 #     transaction = await connection.begin()
-#     di_container.override(ioc.Dependencies.database_engine, connection)
+#
+#     session = AsyncSession(
+#         connection,
+#         expire_on_commit=False,
+#         autoflush=False,
+#         join_transaction_mode="create_savepoint",
+#     )
+#
+#     di_container.override(
+#         ioc.Dependencies.database_engine,
+#         connection,
+#     )
 #
 #     try:
-#         yield AsyncSession(
-#             connection,
-#             expire_on_commit=False,
-#             autoflush=False,
-#             join_transaction_mode="create_savepoint",
-#         )
+#         yield session
 #     finally:
 #         if connection.in_transaction():
 #             await transaction.rollback()
+#
+#         await session.close()
 #         await connection.close()
 #         await engine.dispose()
+#
 #         di_container.reset_override()
 
 @pytest.fixture
 async def db_session(
-    di_container: modern_di.Container,
+    db_connection,
 ) -> typing.AsyncIterator[AsyncSession]:
-    engine = create_sa_engine()
-    connection = await engine.connect()
-    transaction = await connection.begin()
-    import sqlalchemy as sa2
     session = AsyncSession(
-        connection,
+        db_connection,
         expire_on_commit=False,
         autoflush=False,
         join_transaction_mode="create_savepoint",
     )
 
-    di_container.override(
-        ioc.Dependencies.database_engine,
-        connection,
-    )
-
-    result = await session.execute(
-        sa2.text(
-            "SELECT code FROM permissions ORDER BY code"
-        )
-    )
-    print("PERMISSIONS AT TEST START:", result.scalars().all())
-
     try:
         yield session
     finally:
-        print(
-            "BEFORE ROLLBACK:",
-            connection.in_transaction(),
-            transaction,
-        )
-
-        if connection.in_transaction():
-            await transaction.rollback()
-
-        print(
-            "AFTER ROLLBACK:",
-            connection.in_transaction(),
-        )
-
         await session.close()
-        await connection.close()
-        await engine.dispose()
-        di_container.reset_override()
+
 
 from alembic import command
 from alembic.config import Config
 
 
-# def run_migrations() -> None:
-#     alembic_cfg = Config("alembic.ini")
-#     # alembic_cfg.set_main_option(
-#     #     "sqlalchemy.url",
-#     #     settings.db_dsn.replace("+asyncpg", ""),
-#     # )
-#     alembic_cfg.attributes["db_dsn"] = settings.db_dsn
-#     command.upgrade(alembic_cfg, "head")
-
-# def run_migrations() -> None:
-#     # Reset test database schema.
-#     import sqlalchemy as sa2
-#     engine = sa2.create_engine(
-#         settings.db_dsn.replace("+asyncpg", ""),
-#     )
-#
-#     with engine.begin() as connection:
-#         connection.execute(
-#             sa2.text("DROP SCHEMA public CASCADE"),
-#         )
-#         connection.execute(
-#             sa2.text("CREATE SCHEMA public"),
-#         )
-#
-#     engine.dispose()
-#     print(f">>> DB: {settings.db_dsn}")
-#     alembic_cfg = Config("alembic.ini")
-#     alembic_cfg.attributes["db_dsn"] = settings.db_dsn
-#
-#     command.upgrade(alembic_cfg, "head")
-
-
 def run_migrations() -> None:
     import sqlalchemy as sa2
+
     engine = sa2.create_engine(
         settings.db_dsn.replace("+asyncpg", ""),
     )
@@ -266,10 +278,10 @@ def run_migrations() -> None:
 
     engine.dispose()
 
+
 @pytest.fixture(scope="session", autouse=True)
 def migrate_test_database():
     run_migrations()
-
 
 
 @pytest.fixture(autouse=True)
@@ -296,6 +308,7 @@ def users_service(
         password_service=password_service,
         password_policy=PasswordPolicy(settings=PasswordPolicySettings()),
     )
+
 
 @pytest.fixture
 def storage_service(
@@ -337,14 +350,16 @@ def jwt_service(
 def password_service() -> PasswordService:
     return PasswordService()
 
+
 @pytest.fixture
 def logs_service(
-        db_session: AsyncSession,
+    db_session: AsyncSession,
 ) -> LogsService:
     return LogsService(
         session=db_session,
         auto_commit=True,
     )
+
 
 @pytest.fixture
 def permissions_service(
@@ -362,17 +377,13 @@ def roles_service(
     permissions_service: PermissionsService,
 ) -> RolesService:
     return RolesService(
-        session=db_session,
-        auto_commit=True,
-        permissions_service=permissions_service
+        session=db_session, auto_commit=True, permissions_service=permissions_service
     )
 
 
 @pytest.fixture
 def clock() -> Clock:
     return Clock()
-
-
 
 
 @pytest.fixture
@@ -398,14 +409,16 @@ def warehouses_service(
         logs_service=logs_service,
     )
 
+
 @pytest.fixture
 def outbox_service(
-        db_session: AsyncSession,
+    db_session: AsyncSession,
 ) -> OutboxService:
     return OutboxService(
         session=db_session,
         auto_commit=True,
     )
+
 
 @pytest.fixture
 def products_service(
@@ -429,6 +442,7 @@ def inventories_service(
         session=db_session,
         auto_commit=True,
     )
+
 
 @pytest_asyncio.fixture
 async def kafka_producer() -> AIOKafkaProducer:
@@ -509,7 +523,6 @@ class FrozenClock(Clock):
 @pytest.fixture
 def frozen_clock():
     return FrozenClock()
-
 
 
 @pytest.fixture
@@ -670,38 +683,13 @@ async def create_user(
     )
 
 
-
 @pytest.fixture
 async def just_user():
     return await UserFactory.create_async()
 
 
 @pytest.fixture
-def mcp_container(mcp_db_session):
-    return build_test_mcp_container(mcp_db_session)
+async def mcp_container(db_session):
+    return build_test_mcp_container(db_session)
 
 
-@pytest.fixture
-async def mcp_db_session() -> typing.AsyncIterator[AsyncSession]:
-    engine = create_mcp_test_engine()
-
-    connection = await engine.connect()
-    transaction = await connection.begin()
-
-    session = AsyncSession(
-        connection,
-        expire_on_commit=False,
-        autoflush=False,
-        join_transaction_mode="create_savepoint",
-    )
-
-    try:
-        yield session
-    finally:
-        await session.close()
-
-        if transaction.is_active:
-            await transaction.rollback()
-
-        await connection.close()
-        await engine.dispose()

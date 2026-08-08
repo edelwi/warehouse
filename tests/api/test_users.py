@@ -252,7 +252,6 @@ async def test_create_user_duplicate_email(
             "role_ids": [str(role.id)],
         },
     )
-    print(f">>>>> {response.json()=}")
     assert response.status_code == 409
 
 @pytest.mark.asyncio
