@@ -53,38 +53,12 @@ class AuthService:
             self,
             request: auth.LoginRequest,
     ) -> auth.TokenPair:
-        print("========== AUTH LOGIN ==========")
-        print("email:", request.email)
         user = await self.users_service.get_by_email(
             request.email,
         )
-        print("AUTH USER:", user)
-        print("AUTH USER ID:", getattr(user, "id", None))
         if user is None:
-            print("!!! USER NOT FOUND !!!")
             raise InvalidCredentials()
-        print("USER ACTIVE:", user.is_active)
-        print(
-            "PASSWORD VALID:",
-            self.password_service.verify(
-                request.password,
-                user.password_hash,
-            ),
-        )
-        print("AUTH SERVICE:", id(self))
-        print("USERS SERVICE:", id(self.users_service))
-        print(
-            "USERS REPOSITORY:",
-            id(self.users_service.repository),
-        )
-        print(
-            "USERS REPOSITORY SESSION:",
-            id(self.users_service.repository.session),
-        )
-        print(
-            "USERS REPOSITORY BIND:",
-            id(self.users_service.repository.session.bind),
-        )
+
         if not user.is_active:
             raise UserInactive()
 

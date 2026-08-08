@@ -1,6 +1,12 @@
-from fastmcp import FastMCP
+from fastmcp import FastMCP, Context
 
+from app.auth.current_user import CurrentUser
+from app.auth.dependencies import get_current_user
+from app.mcp.dependencies import resolve, get_mcp_current_user
 from app.mcp.schemas.server_info import ServerInfo
+from fastmcp.server.dependencies import get_http_request
+
+from app.services import AuthService
 
 
 def register_system_tools(mcp: FastMCP) -> None:
@@ -23,3 +29,19 @@ def register_system_tools(mcp: FastMCP) -> None:
                 "events",
             ],
         )
+
+    @mcp.tool()
+    async def who_am_i(
+            ctx: Context,
+    ) -> dict:
+
+        current_user = await get_mcp_current_user(ctx)
+
+        return {
+            "id": str(current_user.id),
+            "email": current_user.email,
+            "permissions": [
+                permission.value
+                for permission in current_user.permissions
+            ],
+        }

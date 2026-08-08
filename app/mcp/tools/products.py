@@ -1,9 +1,12 @@
 from fastmcp import FastMCP, Context
 
+from app.auth.current_user import CurrentUser
+from app.enums.permission_code import PermissionCode
 from app.enums.sort_direction import SortDirection
 from app.mcp.dependencies import resolve
 from app.mcp.schemas.product import GetProductRequest, ListProductsRequest
 from app.schemas.product import Product, PaginatedProduct
+from app.services import AuthService
 from app.services.product import ProductsService
 
 
@@ -16,14 +19,18 @@ def register_product_tools(mcp: FastMCP) -> None:
     async def get_product(
             request: GetProductRequest,
             ctx: Context,
-            # authorization_service: AuthorizationService = FromDI(AuthorizationService),
     ) -> Product:
-        # actor = SystemActor.read_only()
-        #
-        # await authorization_service.require_permission(
-        #     actor,
-        #     PermissionCode.PRODUCTS_READ,
-        # )
+        current_user = await resolve(ctx, CurrentUser)
+
+        authorization_service = await resolve(
+            ctx,
+            AuthService,
+        )
+
+        await authorization_service.require_permission(
+            current_user,
+            PermissionCode.PRODUCTS_READ,
+        )
         products_service = await resolve(
             ctx,
             ProductsService,

@@ -61,20 +61,6 @@ class UsersService(SQLAlchemyAsyncRepositoryService[models.User]):
         self,
         email: str,
     ) -> models.User | None:
-        import sqlalchemy as sa
-        print("========== USERS SERVICE ==========")
-        print("service:", id(self))
-        print("session:", id(self.session))
-        print("bind:", id(self.session.bind))
-        result = await self.session.execute(
-            sa.select(models.User).where(
-                models.User.email == email,
-            )
-        )
-
-        user = result.scalar_one_or_none()
-
-        print("FOUND USER:", user)
         return await self.repository.get_by_email(email)
 
     async def require_with_permissions(
