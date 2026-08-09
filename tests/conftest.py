@@ -637,6 +637,16 @@ async def admin_token(
 
 
 @pytest.fixture
+async def bare_admin_token(
+    login_user: LoginResult,
+):
+    auth = await login_user(
+        permissions=ADMIN_PERMISSIONS,
+    )
+    return auth.access_token
+
+
+@pytest.fixture
 async def login_simple(
     client: AsyncClient,
     email: str,

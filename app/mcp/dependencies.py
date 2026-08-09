@@ -5,7 +5,8 @@ from fastmcp import Context
 from fastmcp.server.dependencies import get_http_request
 
 from app.auth.current_user import CurrentUser
-from app.exceptions.auth import AuthError
+from app.auth.permissions import RequirePermission
+from app.enums.permission_code import PermissionCode
 from app.mcp.enums.mcp_state import McpState
 from app.services import AuthService
 
@@ -18,6 +19,7 @@ async def resolve(
 ) -> T:
     container = await ctx.get_state(McpState.CONTAINER)
     return container.resolve(service_type)
+
 
 def extract_bearer_token(authorization: str | None) -> str:
     if not authorization:
@@ -38,17 +40,33 @@ def extract_bearer_token(authorization: str | None) -> str:
 
     return token.strip()
 
+
 async def get_mcp_current_user(
     ctx: Context,
 ) -> CurrentUser:
     request = get_http_request()
-
     authorization = request.headers.get("authorization")
-
     token = extract_bearer_token(authorization)
-
     auth_service = await resolve(ctx, AuthService)
 
-    return await auth_service.authenticate(
-        access_token=token,
-    )
+    try:
+        current_user = await auth_service.authenticate(
+            access_token=token,
+        )
+    except Exception:
+        import traceback
+
+        traceback.print_exc()
+        raise
+
+    return current_user
+
+
+async def require_mcp_permission(
+    ctx: Context,
+    permission: PermissionCode,
+) -> CurrentUser:
+    current_user = await get_mcp_current_user(ctx)
+
+    requirement = RequirePermission(permission)
+    return await requirement(current_user)
