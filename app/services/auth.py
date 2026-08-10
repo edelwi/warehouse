@@ -1,3 +1,5 @@
+from uuid import UUID
+
 from app import models
 from app.auth.current_user import CurrentUser
 from app.enums.permission_code import PermissionCode
@@ -48,6 +50,15 @@ class AuthService:
                 for permission in role.permissions
             ),
         )
+
+    async def get_current_user(self, user_id: UUID) -> CurrentUser:
+        user = await self.users_service.require_with_roles(
+            user_id=user_id,
+        )
+        if user is None:
+            raise InvalidCredentials()
+        return self.build_current_user(user)
+
 
     async def login(
             self,

@@ -194,7 +194,9 @@ class UsersService(SQLAlchemyAsyncRepositoryService[models.User]):
         user = await self.get_one_or_none(
             models.User.id == user_id,
             load=[
-                orm.selectinload(models.User.roles),
+                orm.selectinload(models.User.roles).selectinload(
+                    models.Role.permissions,
+                ),
             ],
         )
 

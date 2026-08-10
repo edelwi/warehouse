@@ -4,8 +4,8 @@ import pytest
 from pydantic import AnyUrl
 
 
-async def test_server_info(mcp_client):
-    contents = await mcp_client.read_resource(
+async def test_server_info(authenticated_mcp_client):
+    contents = await authenticated_mcp_client.read_resource(
         "warehouse://system/info",
     )
 
@@ -27,8 +27,8 @@ async def test_server_info(mcp_client):
         "events",
     ]
 
-async def test_server_info_not_found(mcp_client):
+async def test_server_info_not_found(authenticated_mcp_client):
     with pytest.raises(Exception):
-        await mcp_client.read_resource(
+        await authenticated_mcp_client.read_resource(
             "warehouse://system/does-not-exist",
         )

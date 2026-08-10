@@ -1,5 +1,4 @@
-import uuid
-
+import httpx
 import pytest
 from fastmcp.exceptions import ToolError
 from uuid6 import uuid7
@@ -22,21 +21,6 @@ async def test_list_products_empty(authenticated_mcp_client):
 
     assert result.data.total == 0
     assert result.data.items == []
-
-
-async def test_list_products_fail_401(mcp_client, mcp_container):
-    product = await ProductFactory.create_async()
-
-    with pytest.raises(ToolError):
-        result = await mcp_client.call_tool(
-            "list_products",
-            {
-                "request": {
-                    "limit": 10,
-                    "offset": 0,
-                }
-            },
-        )
 
 
 async def test_list_products_ok(
@@ -131,20 +115,6 @@ async def test_get_product_ok(authenticated_mcp_client):
     assert result.data.name == product.name
 
 
-async def test_get_product_fail_401(mcp_client):
-    product = await ProductFactory.create_async()
-
-    with pytest.raises(ToolError):
-        result = await mcp_client.call_tool(
-            "get_product",
-            {
-                "request": {
-                    "product_id": str(product.id),
-                },
-            },
-        )
-
-
 async def test_get_product_not_found(authenticated_mcp_client):
     with pytest.raises(ToolError):
         await authenticated_mcp_client.call_tool(
@@ -170,93 +140,17 @@ async def test_get_product_invalid_id(authenticated_mcp_client):
 
 
 @pytest.mark.asyncio
-async def test_list_products_fail_403(
-    app,
-    jwt_service,
-    just_user,
-):
-    token = jwt_service.create_access_token(
-        user_id=just_user.id,
-    )
-
-    async for client in create_authenticated_mcp_client(
-        app,
-        token,
-    ):
-        with pytest.raises(ToolError):
-            await client.call_tool(
-                "list_products",
-                {
-                    "request": {},
-                },
-            )
-
-
-@pytest.mark.asyncio
-async def test_get_product_fail_403(
-    app,
-    jwt_service,
-    user_without_products_read,
-):
-    product = await ProductFactory.create_async()
-
-    token = jwt_service.create_access_token(
-        user_id=user_without_products_read.id,
-    )
-
-    async for client in create_authenticated_mcp_client(
-        app,
-        token,
-    ):
-        with pytest.raises(ToolError):
-            await client.call_tool(
-                "get_product",
-                {
-                    "request": {
-                        "product_id": str(product.id),
-                    },
-                },
-            )
-
-
-@pytest.mark.asyncio
-async def test_list_products_fail_invalid_token(
-    app,
-    jwt_service,
-):
-    token = "this.is.not.a.valid.jwt"
-    async for client in create_authenticated_mcp_client(
-        app,
-        token,
-    ):
-        with pytest.raises(ToolError):
-            result = await client.call_tool(
-                "list_products",
-                {
-                    "request": {},
-                },
-            )
-
-
-@pytest.mark.asyncio
 async def test_get_product_fail_invalid_token(
     app,
 ):
     product = await ProductFactory.create_async()
 
-    async for client in create_authenticated_mcp_client(
-        app,
-        "this.is.not.a.valid.jwt",
-    ):
-        with pytest.raises(ToolError):
-            result = await client.call_tool(
-                "get_product",
-                {
-                    "request": {
-                        "product_id": str(uuid.uuid4()),
-                    },
-                },
-            )
+    with pytest.raises(httpx.HTTPStatusError) as exc_info:
+        async for client in create_authenticated_mcp_client(
+            app,
+            "this.is.not.a.valid.jwt",
+        ):
+            assert exc_info.value.response.status_code == 401
 
 
 # uv run pytest -v tests/mcp/

@@ -1,5 +1,8 @@
 from fastmcp import FastMCP, Context
+from fastmcp.server.auth import AccessToken
+from fastmcp.server.dependencies import CurrentAccessToken
 
+from app.auth.current_user import CurrentUser
 from app.enums.permission_code import PermissionCode
 from app.enums.sort_direction import SortDirection
 from app.exceptions.auth import ExpiredTokenError
@@ -16,16 +19,14 @@ def register_product_tools(mcp: FastMCP) -> None:
     async def get_product(
         request: GetProductRequest,
         ctx: Context,
+        token: AccessToken = CurrentAccessToken(),
     ) -> Product:
 
-        try:
-            await require_mcp_permission(
-                ctx,
-                PermissionCode.PRODUCTS_READ,
-            )
-        except ExpiredTokenError:
-            raise HTTPException(
-            )
+        await require_mcp_permission(
+            ctx,
+            token,
+            PermissionCode.PRODUCTS_READ,
+        )
         products_service = await resolve(
             ctx,
             ProductsService,
@@ -42,9 +43,11 @@ def register_product_tools(mcp: FastMCP) -> None:
     async def list_products(
         request: ListProductsRequest,
         ctx: Context,
+        token: AccessToken = CurrentAccessToken(),
     ) -> PaginatedProduct:
-        await require_mcp_permission(
+        _ = await require_mcp_permission(
             ctx,
+            token,
             PermissionCode.PRODUCTS_READ,
         )
 
@@ -73,9 +76,11 @@ def register_product_tools(mcp: FastMCP) -> None:
     async def create_product(
             request: CreateProductRequest,
             ctx: Context,
+            token: AccessToken = CurrentAccessToken(),
     ) -> Product:
         current_user = await require_mcp_permission(
             ctx,
+            token,
             PermissionCode.PRODUCTS_CREATE,
         )
 
@@ -92,9 +97,11 @@ def register_product_tools(mcp: FastMCP) -> None:
     async def delete_product(
             request: GetProductRequest,
             ctx: Context,
+            token: AccessToken = CurrentAccessToken(),
     ) -> Product:
         current_user = await require_mcp_permission(
             ctx,
+            token,
             PermissionCode.PRODUCTS_DELETE,
         )
         confirmed = await confirm_dangerous_operation(
