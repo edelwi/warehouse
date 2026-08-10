@@ -7,6 +7,7 @@ from fastmcp.server.dependencies import get_http_request
 from app.auth.current_user import CurrentUser
 from app.auth.permissions import RequirePermission
 from app.enums.permission_code import PermissionCode
+from app.exceptions.auth import ExpiredTokenError, InvalidTokenError, MCPAuthenticationError
 from app.mcp.enums.mcp_state import McpState
 from app.services import AuthService
 
@@ -50,16 +51,17 @@ async def get_mcp_current_user(
     auth_service = await resolve(ctx, AuthService)
 
     try:
-        current_user = await auth_service.authenticate(
+        return await auth_service.authenticate(
             access_token=token,
         )
-    except Exception:
-        import traceback
-
-        traceback.print_exc()
-        raise
-
-    return current_user
+    except ExpiredTokenError as exc:
+        raise MCPAuthenticationError(
+            detail="Access token expired",
+        ) from exc
+    except InvalidTokenError as exc:
+        raise MCPAuthenticationError(
+            detail="Invalid access token",
+        ) from exc
 
 
 async def require_mcp_permission(

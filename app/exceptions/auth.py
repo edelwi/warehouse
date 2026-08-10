@@ -69,3 +69,6 @@ class UserInactive(ApplicationError):
 class UserNotVerified(ApplicationError):
     status_code = HTTPStatus.FORBIDDEN
     detail = "User account is not verified"
+
+class MCPAuthenticationError(AuthError):
+    ...

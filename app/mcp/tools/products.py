@@ -2,9 +2,11 @@ from fastmcp import FastMCP, Context
 
 from app.enums.permission_code import PermissionCode
 from app.enums.sort_direction import SortDirection
-from app.mcp.dependencies import resolve, require_mcp_permission
-from app.mcp.schemas.product import GetProductRequest, ListProductsRequest
-from app.schemas.product import Product, PaginatedProduct
+from app.exceptions.auth import ExpiredTokenError
+from app.mcp.dependencies import resolve, require_mcp_permission, get_mcp_current_user
+from app.mcp.schemas.product import GetProductRequest, ListProductsRequest, CreateProductRequest
+from app.mcp.tools import confirm_dangerous_operation
+from app.schemas.product import Product, PaginatedProduct, ProductCreate
 from app.services.product import ProductsService
 
 
@@ -16,11 +18,14 @@ def register_product_tools(mcp: FastMCP) -> None:
         ctx: Context,
     ) -> Product:
 
-        await require_mcp_permission(
-            ctx,
-            PermissionCode.PRODUCTS_READ,
-        )
-
+        try:
+            await require_mcp_permission(
+                ctx,
+                PermissionCode.PRODUCTS_READ,
+            )
+        except ExpiredTokenError:
+            raise HTTPException(
+            )
         products_service = await resolve(
             ctx,
             ProductsService,
@@ -64,6 +69,54 @@ def register_product_tools(mcp: FastMCP) -> None:
             offset=request.offset,
         )
 
+    @mcp.tool(description="Create product.", tags=["products"])
+    async def create_product(
+            request: CreateProductRequest,
+            ctx: Context,
+    ) -> Product:
+        current_user = await require_mcp_permission(
+            ctx,
+            PermissionCode.PRODUCTS_CREATE,
+        )
+
+        products_service = await resolve(
+            ctx,
+            ProductsService,
+        )
+        instance = await products_service.create_product(
+            data=ProductCreate(**request.model_dump()),
+            created_by=current_user.id)
+        return Product.model_validate(instance)
+
+    @mcp.tool(description="Delete product by its UUID.", tags=["products"])
+    async def delete_product(
+            request: GetProductRequest,
+            ctx: Context,
+    ) -> Product:
+        current_user = await require_mcp_permission(
+            ctx,
+            PermissionCode.PRODUCTS_DELETE,
+        )
+        confirmed = await confirm_dangerous_operation(
+            ctx,
+            message=(
+                f"Delete product {request.product_id}? "
+                "This operation cannot be undone."
+            ),
+        )
+
+        if not confirmed:
+            raise ValueError("Product deletion was not confirmed.")
+
+        products_service = await resolve(
+            ctx,
+            ProductsService,
+        )
+        instance = await products_service.delete_product(
+            product_id=request.product_id,
+            created_by=current_user.id
+        )
+        return Product.model_validate(instance)
 
 # uv run -m app.mcp.server #--transport http
 # uv run -m playground.mcp_client
